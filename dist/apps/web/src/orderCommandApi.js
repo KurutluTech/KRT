@@ -50,8 +50,11 @@ export function createOrderCommandApi(client, session) {
             return { ...got, unreadable: un };
         },
         // r27 · 017.05–.07: risk bildirimi ve danışman kaydı. Yazma yalnız RPC (RISK_MANAGE kapısı sunucuda); termin/kapasite/süre DEĞİŞMEZ.
+        // r28: sunucu taraması (pg_cron) uyarıyı üretir; istemci yalnız okur / ilgilenir / görev açar. riskSync (r27) artık ekrandan çağrılmaz.
         riskSync: (x) => rpc('risk_alert_sync', { p_order: x.orderId, p_item: x.itemId, p_state: x.state, p_causes: x.causes, p_basis: x.basis, p_create_task: true }),
-        activeAlerts: () => client.select('delivery_risk_alerts', { columns: 'id,order_item_id,risk_state,seen_count,task_id,first_seen_at,last_seen_at', filters: { state: 'eq.ACTIVE' }, limit: 2000 }, session),
+        activeAlerts: (itemId) => client.select('delivery_risk_alerts', { columns: 'id,order_id,order_item_id,risk_state,causes,seen_count,task_id,escalation_level,first_seen_at,last_seen_at,acknowledged_at,ack_note', filters: { state: 'eq.ACTIVE', ...(itemId ? { order_item_id: `eq.${itemId}` } : {}) }, limit: 2000 }, session),
+        alertAck: (id, note) => rpc('risk_alert_ack', { p_alert: id, p_note: note }),
+        alertTaskOpen: (id) => rpc('risk_alert_task_open', { p_alert: id }),
         adviceList: (itemId) => client.select('delay_advice_records', { columns: 'id,advice_text,basis,scenarios,missing,data_complete,proposed_eta,state,created_at,decided_at,decision_note', filters: { order_item_id: `eq.${itemId}` }, order: 'created_at.desc', limit: 20 }, session),
         adviceRecord: (x) => rpc('delay_advice_record', { p_order: x.orderId, p_item: x.itemId, p_text: x.text, p_basis: x.basis, p_scenarios: x.scenarios, p_missing: x.missing, p_data_complete: x.dataComplete, p_eta: x.eta }),
         adviceDecide: (id, decision, note) => rpc('delay_advice_decide', { p_id: id, p_decision: decision, p_note: note }),
