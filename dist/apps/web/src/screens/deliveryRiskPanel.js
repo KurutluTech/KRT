@@ -2,8 +2,7 @@
 import { h } from '../../../../packages/ui/src/h.js';
 import { buildDeliveryRisk, capacityFromPlan, scenarios, advisor } from '../../../../packages/domain/src/deliveryRisk.js';
 import { reasonText } from '../../../../packages/domain/src/orderToShip.js';
-import { advicePayload, ADVICE_STATE_TR } from '../../../../packages/domain/src/riskSync.js';
-import { drawAlertCard } from './riskAlertBox.js';
+import { alertPayload, advicePayload, notifiable, ADVICE_STATE_TR } from '../../../../packages/domain/src/riskSync.js';
 import { errorText } from '../errorText.js';
 const CHIP = { DONE: 'chip', OK: 'chip', TIGHT: 'chip warn', LATE: 'chip bad', UNKNOWN_INPUT: 'chip warn', NO_DUE: 'chip warn' };
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -25,10 +24,12 @@ export function drawDeliveryRisk(item, api, today = todayIso()) {
             if (blind.length) r.notes.push(`Okunamayan kaynak: ${[...new Set(blind)].join(', ')} — sonuç eksik veriyle verildi.`);
             const ob = r.obligation;
             const sc = scenarios(r, cf.shifts), adv = advisor(r, sc);
-            // r28: uyarıyı SUNUCU taraması (pg_cron) üretir; ekran yalnız okur. Okunamazsa sessizce atlanır.
-            let alerts = [];
-            try { alerts = (await api.activeAlerts?.(item.id)) ?? []; } catch { alerts = []; }
-            const alertBox = alerts.length ? h('div', { 'data-testid': 'dr-alerts', style: 'margin-top:6px' }, h('b', {}, 'Sunucu risk uyarısı'), ...alerts.map((al) => drawAlertCard(al, api, load))) : null;
+            // r27 017.05: risk değişimini kayda al (aynı risk tekrar bildirim/görev açmaz); yetkisiz kullanıcıda sessizce atlanır.
+            let syncNote = null;
+            if (api.riskSync && item.orderId && item.id) {
+                try { const a = await api.riskSync(alertPayload({ orderId: item.orderId, itemId: item.id, state: r.state, causes: r.causes.map((c) => c.text), dueDate: item.dueDate, eta: r.eta, slackDays: r.slackDays, missing: (r.missing ?? []).map((m) => (typeof m === 'string' ? m : m.missing ?? String(m))) })); syncNote = notifiable(r.state) ? `Risk kaydı: ${a?.seenCount > 1 ? 'mevcut bildirim güncellendi' : 'bildirim açıldı'}${a?.taskId ? ' · yönetim görevi bağlı' : ''}.` : null; }
+                catch (e) { syncNote = /FORBIDDEN|42501/.test(String(e?.message ?? e)) ? null : `Risk kaydı yazılamadı: ${errorText(e)}`; }
+            }
             let advList = [];
             try { advList = (await api.adviceList?.(item.id)) ?? []; } catch { advList = []; }
             const advBox = h('div', { 'data-testid': 'dr-advice-records', style: 'margin-top:6px' });
@@ -36,10 +37,10 @@ export function drawDeliveryRisk(item, api, today = todayIso()) {
                 const payload = advicePayload(item, r, sc, adv);
                 const note = h('input', { placeholder: 'Karar notu (en az 3 karakter)', 'data-testid': 'dr-advice-note' });
                 const act = (fn) => async () => { try { await fn(); await load(); } catch (e) { advBox.prepend(h('div', { class: 'banner bad' }, errorText(e))); } };
-                advBox.replaceChildren(...[h('b', {}, 'Danışman kayıtları ve yönetici kararı'),
+                advBox.replaceChildren(h('b', {}, 'Danışman kayıtları ve yönetici kararı'),
                     payload && api.adviceRecord ? h('div', {}, h('button', { type: 'button', class: 'ghost', 'data-testid': 'dr-advice-save', onClick: act(() => api.adviceRecord(payload)) }, 'Bu öneriyi kayda al'), h('span', { class: 'mut' }, payload.dataComplete ? ' (veri tam)' : ` (eksik veri: ETA kaydedilmez — ${payload.missing.join('; ')})`)) : null,
                     ...(advList.length ? advList.map((x) => h('div', { class: 'mut', 'data-testid': 'dr-advice-row', 'data-state': x.state }, `• ${String(x.createdAt).slice(0, 10)} · ${ADVICE_STATE_TR[x.state] ?? x.state} · ${x.proposedEta ? 'önerilen ETA ' + x.proposedEta : 'ETA yok'} · ${x.adviceText}${x.decisionNote ? ' — karar: ' + x.decisionNote : ''} `, x.state === 'PROPOSED' && api.adviceDecide ? [note, ...[['APPROVED', 'Onayla'], ['REJECTED', 'Reddet'], ['DEFERRED', 'Ertele']].map(([d, t]) => h('button', { type: 'button', class: 'ghost', onClick: act(() => api.adviceDecide(x.id, d, note.value)) }, t))] : null)) : [h('div', { class: 'mut' }, 'Kayıtlı öneri yok.')]),
-                    h('div', { class: 'mut' }, 'Onay yalnız karar kaydıdır: termin, kapasite ve operasyon süreleri kendiliğinden DEĞİŞMEZ.').filter(Boolean));
+                    h('div', { class: 'mut' }, 'Onay yalnız karar kaydıdır: termin, kapasite ve operasyon süreleri kendiliğinden DEĞİŞMEZ.'));
             };
             drawAdvice();
             body.replaceChildren(...[
@@ -52,7 +53,7 @@ export function drawDeliveryRisk(item, api, today = todayIso()) {
                 adv.length ? h('div', { 'data-testid': 'dr-advisor', style: 'margin-top:6px' }, h('b', {}, 'Gecikme danışmanı (kural tabanlı, kaynak kanıtlı; kendiliğinden uygulanmaz)'), ...adv.map((a) => h('div', { class: 'mut' }, `• ${a.text} [kanıt: ${a.evidence}]${a.needsManager ? ' — yönetici kararı gerekir' : ''}`))) : null,
                 r.state === 'LATE' && r.eta ? h('div', { class: 'mut', 'data-testid': 'dr-dynamic', style: 'margin-top:6px' }, `Dinamik termin önerisi: ${r.eta} (kayıtlı süre ve plan ile hesaplanan ETA; uygulamak için aşağıdaki kalem formundan gerekçeyle termin değiştirilir).`) : null,
                 ['LATE', 'TIGHT', 'UNKNOWN_INPUT'].includes(r.state) && wos.length ? h('div', { 'data-testid': 'dr-actions', style: 'margin-top:6px' }, ...wos.map((w) => h('a', { href: `#/gorevler?kaynak=WORK_ORDER&id=${w.id}`, class: 'woc-link', style: 'margin-right:12px' }, `İş emri ${String(w.id).slice(0, 8)} için görev ata →`))) : null,
-                alertBox,
+                syncNote ? h('div', { class: 'mut', 'data-testid': 'dr-sync' }, syncNote) : null,
                 api.adviceList ? advBox : null,
                 ...r.notes.map((t) => h('div', { class: 'mut', style: 'margin-top:4px' }, t)),
                 h('div', { class: 'mut', style: 'margin-top:6px' }, 'Bu panel yalnız okur. Süre veya kapasite eksikse ETA üretilmez; sayılar tahmin değil, kayıtlı operasyon süreleri × kalan adet ve planlı vardiya dakikalarıdır.')].filter(Boolean));
@@ -73,15 +74,21 @@ export function drawRiskScan(api, openOrder, today = todayIso()) {
         try {
             const f = await api.riskScanFacts();
             const list = scanRisks({ today, orders: f.orders, items: f.items, wos: f.wos, ops: f.ops, slices: f.slices, shifts: f.shifts, holds: f.holds, ncrs: f.ncrs });
-            // r28: açık uyarılar SUNUCU taramasından okunur (her 15 dk); bu ekran artık yazmaz.
-            let alerts = [], alertErr = null;
-            try { alerts = ((await api.activeAlerts?.()) ?? []).slice().sort((x, y) => Number(y.escalationLevel ?? 1) - Number(x.escalationLevel ?? 1) || String(x.firstSeenAt).localeCompare(String(y.firstSeenAt))); } catch (e) { alertErr = errorText(e); }
-            const poById = new Map(f.items.map((i) => [i.id, i]));
+            // r27 017.05: açık risk kayıtlarını eşitle (tekrarlayan bildirim/mükerrer görev sunucuda engellenir). Yetkisiz kullanıcıda atlanır.
+            let syncText = null;
+            if (api.riskSync) {
+                let made = 0, kept = 0, fail = null;
+                for (const x of list.filter((r) => notifiable(r.state)).slice(0, 60)) {
+                    try { const a = await api.riskSync(alertPayload(x)); if (a?.seenCount > 1) kept++; else made++; }
+                    catch (e) { if (!/FORBIDDEN|42501/.test(String(e?.message ?? e))) fail = errorText(e); break; }
+                }
+                try { const act = await api.activeAlerts?.(); const open = new Set(list.filter((r) => notifiable(r.state)).map((r) => r.itemId)); for (const al of act ?? []) if (!open.has(al.orderItemId)) { const row = list.find((r) => r.itemId === al.orderItemId); if (row) await api.riskSync(alertPayload(row)); } } catch { /* yetki yok veya okunamadı */ }
+                syncText = fail ? `Risk kaydı hatası: ${fail}` : made + kept ? `Risk kayıtları: ${made} yeni/değişen, ${kept} değişmeden (tekrar bildirim açılmadı).` : null;
+            }
             const cnt = (st) => list.filter((x) => x.state === st).length;
             const show = list.filter((x) => ['LATE', 'TIGHT', 'UNKNOWN_INPUT', 'NO_DUE'].includes(x.state));
             body.replaceChildren(...[
-                alertErr ? h('div', { class: 'banner warn' }, `Sunucu uyarıları okunamadı: ${alertErr}`) : null,
-                h('div', { 'data-testid': 'rs-alerts' }, h('b', {}, `Sunucu risk uyarıları (${alerts.length}) — tırmandırma seviyesine göre`), alerts.length ? null : h('div', { class: 'mut' }, 'Açık uyarı yok (ya risk yok ya da sunucu taraması henüz çalışmadı).'), ...alerts.slice(0, 40).map((al) => h('div', {}, h('div', { class: 'mut' }, `Kalem ${String(al.orderItemId).slice(0, 8)} · termin ${poById.get(al.orderItemId)?.dueDate ?? '—'}`), drawAlertCard(al, api, load)))),
+                syncText ? h('div', { class: 'mut', 'data-testid': 'rs-sync' }, syncText) : null,
                 h('div', { class: 'mut', 'data-testid': 'rs-counts' }, `Açık kalem: ${list.length} · gecikme: ${cnt('LATE')} · sıkışık: ${cnt('TIGHT')} · hesaplanamıyor (eksik veri): ${cnt('UNKNOWN_INPUT')} · termin yok: ${cnt('NO_DUE')} · uygun: ${cnt('OK')}`),
                 ...(f.unreadable?.length ? [h('div', { class: 'banner warn' }, `Okunamayan kaynak: ${f.unreadable.join(', ')} — sonuçlar eksik veriyle verildi.`)] : []),
                 ...show.slice(0, 60).map((x) => h('div', { class: 'card', 'data-testid': 'rs-row', 'data-state': x.state, style: 'margin:6px 0;padding:8px' }, h('span', { class: CHIP[x.state] }, x.label), ` ${x.customerPo ?? 'PO yok'} · termin ${x.dueDate ?? '—'} · ${x.reason}`, x.missing.length ? h('div', { class: 'mut' }, `Eksik: ${x.missing.join('; ')}`) : null, x.causes.length ? h('div', { class: 'mut' }, `Neden: ${x.causes.join('; ')}`) : null, h('button', { type: 'button', class: 'ghost', onClick: () => openOrder(x.orderId) }, 'Siparişi aç'))),
