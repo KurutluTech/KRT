@@ -196,6 +196,7 @@ import { OBJECT_CARD_CSS } from './objectCard.js';
 import { renderHomeShow, showsFleet, HOME_SHOW_CSS } from './homeShow.js';
 import { createHomeLoader } from './homeLoader.js';
 import { createHomePrefsApi } from './homePrefsApi.js';
+import { withDataQuality } from './homeDataQuality.js';
 import { humanError } from './errorText.js';
 import { applyOrder, moveSection, orderStorageKey } from '../../../packages/domain/src/smartHome.js';
 import { SPINDLE_CSS } from './spindle.js';
@@ -1097,7 +1098,7 @@ export async function startApp(root, opts = {}) {
                 const loader = createHomeLoader({
                     snapshot: () => createCommandCenterApi(client, session).snapshot(),
                     board: fleet ? () => liveApi.board('OFFICE') : null, info: fleet && liveApi.machineInfo ? () => liveApi.machineInfo() : null,
-                    tasks: () => createTaskFloorApi(client, session).floor('MINE'),
+                    tasks: async () => withDataQuality(await createTaskFloorApi(client, session).floor('MINE'), client, session, { customers: canOpen('/musteriler', access), orders: canOpen('/siparisler', access) }),
                     approvals: canOpen('/onaylar', access) ? async () => {
                         const hs = new Set(access.actions);
                         const sr = sourcesFor(hs);
@@ -1129,6 +1130,11 @@ export async function startApp(root, opts = {}) {
                         renderCockpit(catHost, { snapshot: last?.snapshot ?? null, extras, access: homeAccess, nowMs: Date.now(), failed: !last?.snapshot });
                     })();
                 });
+                if (homeAccess.roles?.some((x) => x === 'MANAGEMENT' || x === 'ADMIN')) { // 002.12: hedef–gerçekleşen (yalnız yönetim; yetkiyi sunucu verir)
+                    const kpiHost = h('div', { 'data-testid': 'home-kpi-host', style: 'margin-top:14px' });
+                    host.append(kpiHost);
+                    void import('./homeKpiCard.js').then((m) => m.renderKpiTargets(h, kpiHost, client, session)).catch(() => kpiHost.remove());
+                }
                 // Factory state (machine park, shifts, OEE, risks, departments) lives ONLY in the Performance Center — Home links to it instead of repeating it.
                 if (canOpen('/komuta', access))
                     host.append(h('a', { href: '#/komuta', class: 'kmi-link', 'data-testid': 'home-pc-link', style: 'display:inline-block;margin-top:14px' }, 'Fabrikanın tamamı: Performance Center →'));

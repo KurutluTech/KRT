@@ -1,0 +1,48 @@
+// KMI 002.V6-01 — veri kalitesi görevleri kişisel akışta: eksik müşteri ülkesi, sıfır/eksik birim fiyat, yayınlanmış revizyonu olmayan açık sipariş kalemi.
+// Yalnız okur (RLS); kayıt/atama yok. Kaynak okunamazsa kalem UYDURULMAZ ve ana sorgu bozulmaz (boş = "okunamadı" olabilir; ana görev kaynağı kendi durumunu bildirir).
+// NOT: GTİP için veri modelinde alan YOK (customers/products/order_items'ta gtip sütunu bulunmuyor) — bu kontrol alan eklenene kadar kapsam dışıdır.
+export const DQ_CAP = 50;
+export function buildDataQualityItems({ customers = [], items = [], releasedProductIds = null, productCodes = new Map() } = {}) {
+    const out = [];
+    for (const c of customers.slice(0, DQ_CAP))
+        out.push({ sourceType: 'CUSTOMER', sourceId: c.id, title: `Veri eksik: müşteri ülkesi — ${c.name ?? c.code ?? 'müşteri'}`, status: 'OPEN', route: `/musteriler?id=${encodeURIComponent(c.id)}`, role: 'MANAGEMENT', due: null, dataQuality: 'COUNTRY' });
+    for (const it of items.slice(0, DQ_CAP)) {
+        const open = (Number(it.qty) || 0) > (Number(it.qtyShipped) || 0);
+        if (!open)
+            continue;
+        const code = productCodes.get(it.productId) ?? String(it.productId ?? '').slice(0, 8);
+        if (!(Number(it.unitPrice) > 0))
+            out.push({ sourceType: 'ORDER_ITEM', sourceId: it.id, title: `Veri eksik: birim fiyat — ${code}`, status: 'OPEN', route: `/siparisler?id=${encodeURIComponent(it.orderId)}`, role: 'MANAGEMENT', due: null, dataQuality: 'PRICE' });
+        if (releasedProductIds instanceof Set && it.productId && !releasedProductIds.has(it.productId))
+            out.push({ sourceType: 'PRODUCT', sourceId: it.productId, title: `Veri eksik: yayınlanmış revizyon — ${code}`, status: 'OPEN', route: `/urun-calisma?urun=${encodeURIComponent(it.productId)}`, role: 'CAM', due: null, dataQuality: 'REVISION' });
+    }
+    const seen = new Set();
+    return out.filter((x) => { const k = `${x.sourceType}:${x.sourceId}:${x.dataQuality}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+const safe = async (fn, d) => { try { return await fn(); } catch { return d; } };
+/** can: { customers, orders } — yalnız o ekranı açabilen kişi o veri eksiğini görür. */
+export async function loadDataQualityItems(client, session, can) {
+    const [customers, items] = await Promise.all([
+        can.customers ? safe(() => client.select('customers', { columns: 'id,code,name,country', filters: { active: 'eq.true', or: '(country.is.null,country.eq.)' }, limit: DQ_CAP }, session), []) : [],
+        can.orders ? safe(() => client.select('order_items', { columns: 'id,order_id,product_id,qty,qty_shipped,unit_price', limit: 500 }, session), []) : [],
+    ]);
+    let released = null;
+    const pids = [...new Set(items.map((i) => i.productId).filter(Boolean))].slice(0, 100);
+    if (pids.length) {
+        const rows = await safe(() => client.select('product_revisions', { columns: 'product_id', filters: { status: 'eq.RELEASED', product_id: `in.(${pids.join(',')})` }, limit: 2000 }, session), null);
+        if (rows && rows.length < 2000)
+            released = new Set(rows.map((r) => r.productId));
+    }
+    const codes = new Map();
+    if (pids.length)
+        for (const p of await safe(() => client.select('products', { columns: 'id,code', filters: { id: `in.(${pids.join(',')})` }, limit: 100 }, session), []))
+            codes.set(p.id, p.code);
+    return buildDataQualityItems({ customers, items, releasedProductIds: released, productCodes: codes });
+}
+/** Görev kaynağına (task_floor sonucu) veri kalitesi kalemlerini ekler; asıl sonuç değişmez. */
+export async function withDataQuality(floor, client, session, can) {
+    if (!floor || !(can.customers || can.orders))
+        return floor;
+    const dq = await loadDataQualityItems(client, session, can);
+    return dq.length ? { ...floor, derived: [...(floor.derived ?? []), ...dq] } : floor;
+}
