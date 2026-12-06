@@ -72,3 +72,14 @@ export function parseHistoryQuery(q, presets, entities) {
         return undefined;
     return { preset: preset ?? 'TODAY', basis: 'RECORDED', ...(entityType ? { entityType } : {}), ...(t ? { text: t.slice(0, 80) } : {}) };
 }
+
+/** 005.08: a pasted object id is resolved by the server (passport_resolve, role + visibility checked there). This only decides what the screen shows for that answer.
+ *  `resolved` = {kind,id} | null; `kinds` = canonical kind map for legacy names; `mayOpen(kind)` = the role gate. Never builds a link the role may not open. */
+export function objectIdTarget(resolved, kindMap, mayOpen) {
+    if (!resolved || !resolved.kind || !resolved.id)
+        return { state: 'NOT_FOUND' };
+    const kind = kindMap[resolved.kind] ?? resolved.kind;
+    if (!mayOpen(kind))
+        return { state: 'NO_ACCESS', kind };
+    return { state: 'OK', kind, id: resolved.id };
+}

@@ -13,7 +13,7 @@ export const WAIT_TR = {
   MACHINE_REQUIRED: 'Makine atanmadı', MACHINE_NOT_ALLOWED_FOR_OPERATION: 'Makine bu operasyon için izinli değil', MACHINE_NOT_ELIGIBLE: 'Makine devre dışı / arızalı', MACHINE_BUSY: 'Makine şu an başka işte; o iş bitince/dilimi kapanınca başlar',
   OPERATOR_REQUIRED: null, CAM_PROGRAM_NOT_RELEASED: 'CAM programı yayınlanmamış', CAM_PROGRAM_WRONG_REVISION: 'CAM programı yanlış revizyon', QUALITY_HOLD_OPEN: 'Kalite blokajı açık',
   MATERIAL_NOT_READY: 'Malzeme hazır değil', TOOLS_NOT_READY: 'Takımlar hazır değil', WORK_ORDER_ON_HOLD: 'İş emri BEKLETMEDE (ON_HOLD)', WORK_ORDER_COMPLETED: 'İş emri tamamlanmış', WORK_ORDER_CANCELLED: 'İş emri iptal',
-  REQUIRED_NC_MISSING: 'Zorunlu NC belgesi eksik', CUT_SPEC_MISSING: 'Kesim ölçüsü / uç kaybı tanımsız', MACHINE_SKILL_REQUIREMENTS_UNKNOWN: 'Makine yetkinlik gereksinimi bilinmiyor',
+  REQUIRED_NC_MISSING: 'Zorunlu NC belgesi eksik', CUT_SPEC_MISSING: 'Kesim ölçüsü / uç kaybı tanımsız', CUT_TOLERANCE_PLAN_MISMATCH: 'Kesim toleransı kalite planıyla çelişiyor', MACHINE_SKILL_REQUIREMENTS_UNKNOWN: 'Makine yetkinlik gereksinimi bilinmiyor',
 };
 const DETAIL_TR = { DOWN: 'arızalı', HOLD: 'beklemede', MAINT: 'bakımda', MAINTENANCE: 'bakımda', OFFLINE: 'devre dışı' };
 export function waitText(code) {

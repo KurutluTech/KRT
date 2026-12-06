@@ -76,6 +76,7 @@ const REFUSAL_TR = [
     [/^TOOL_REQUIREMENT_UNKNOWN/, 'CAM takım listesi gerekli'],
     [/^MATERIAL_SHORTAGE/, 'Malzeme eksik'],
     [/^TOOL_NOT_READY/, 'Takım bağlı değil'],
+    [/^CUT_TOLERANCE_PLAN_MISMATCH/, 'Kesim toleransı kalite planıyla çelişiyor — Kalite planı onaylamalı'],
     [/MULTI_MACHINE|HARD_CAP/, 'Operatör çok-makine yetkisi yetersiz'],
     [/^OPERATOR_REQUIRED_FOR_QUALIFIED_MACHINE/, 'Bu makinede adı belli, yetkin operatör atanmalı'],
     [/^OPERATOR_NOT_TRAINED/, 'Operatörün bu makine için eğitimi yok'],

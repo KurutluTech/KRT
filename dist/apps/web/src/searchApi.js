@@ -2,6 +2,17 @@ const MISSING_FN = /PGRST202|42883|could not find the function|unknown rpc|no pa
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export function createSearchApi(client, session) {
     return {
+        /** 005.08: object id -> passport target (server decides; null when not found / not visible). */
+        async resolveObject(id) {
+            try {
+                return await client.rpc('passport_resolve', { p_input: id }, session);
+            }
+            catch (e) {
+                if (/PASSPORT_NOT_FOUND|P0002|FORBIDDEN|UNSUPPORTED_FOR_PASSPORT/i.test(String(e?.message ?? e)))
+                    return null;
+                throw e;
+            }
+        },
         async search(q, f = {}) {
             const types = (f.types ?? []).filter(Boolean);
             const from = f.from && ISO_DAY.test(f.from) ? f.from : null, to = f.to && ISO_DAY.test(f.to) ? f.to : null;

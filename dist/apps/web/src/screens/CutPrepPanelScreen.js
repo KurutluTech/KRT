@@ -12,7 +12,7 @@ const ST = {
 const GROUPS = [['MALZEME', 'Malzeme'], ['MAKINE', 'Makine'], ['PERSONEL', 'Personel ve planlama'], ['KALITE', 'Kalite ve teknik hazırlık']];
 const STAGE_TR = { DONE: 'Tamam', CURRENT: 'Şimdi', WAITING: 'Bekliyor' };
 const REFUSAL_TR = {
-    OPERATOR_REQUIRED: 'Başlatmak için bir operatör seçilmeli.', MACHINE_REQUIRED: 'Makine seçilmeli.', MATERIAL_NOT_READY: 'Malzeme hazır değil.', CUT_SPEC_MISSING: 'Kesim ölçüleri eksik.',
+    OPERATOR_REQUIRED: 'Başlatmak için bir operatör seçilmeli.', MACHINE_REQUIRED: 'Makine seçilmeli.', MATERIAL_NOT_READY: 'Malzeme hazır değil.', CUT_SPEC_MISSING: 'Kesim ölçüleri eksik.', CUT_TOLERANCE_PLAN_MISMATCH: 'Kesim toleransı kalite planıyla çelişiyor; Kalite onaycısı BOM toleransına uygun planı yayınlamalı.',
     OPERATOR_NOT_QUALIFIED: 'Seçilen operatör bu işte yetkili değil.', OPERATOR_QUALIFICATION_EXPIRED: 'Operatörün beceri süresi dolmuş.', MACHINE_BUSY: 'Makine başka işte.',
     QUALITY_HOLD_OPEN: 'Açık kalite HOLD var.', OPERATION_NOT_PENDING: 'Operasyon zaten başlamış ya da kapanmış.', NO_INPUT_QUANTITY: 'Giriş adedi yok.',
 };
