@@ -11,7 +11,7 @@ export function createOrderCommandApi(client, session) {
                 if (!ids.length) { got[key] = []; return; }
                 try { got[key] = await client.select(table, { columns, filters, ...(order ? { order } : {}), limit: 500 }, session); } catch { got[key] = []; un.push(table); }
             };
-            await q('ops', 'work_order_operations', 'id,work_order_id,op_no,status,qty_in,qty_good,qty_scrap,qty_released,first_piece_required,first_piece_at,qc_required,qc_result,fp_recheck_required', { work_order_id: inl }, 'op_no.asc');
+            await q('ops', 'work_order_operations', 'id,work_order_id,op_no,status,qty_in,qty_good,qty_scrap,qty_released,first_piece_required,first_piece_at,qc_required,qc_result,fp_recheck_required,setup_minutes_target,cycle_seconds_target', { work_order_id: inl }, 'op_no.asc');
             await q('lots', 'stock_lots', 'id,work_order_id,qty,state', { work_order_id: inl });
             await q('holds', 'quality_holds', 'id,work_order_id,status', { work_order_id: inl });
             await q('ncrs', 'quality_ncrs', 'id,work_order_id,status', { work_order_id: inl });
@@ -25,6 +25,29 @@ export function createOrderCommandApi(client, session) {
             await perWo('finalQuality', 'final_quality_get', 'final_quality');
             await perWo('commercialDocs', 'commercial_docs_status', 'commercial_documents');
             return { ...got, unreadable: [...new Set(un)] };
+        },
+        // 017: kapasite kaynağı = kalemin açık plan dilimleri + vardiya tanımları (yalnız okur). Okunamazsa unreadable → panel "eksik veri" gösterir.
+        async capacityFacts(woIds) {
+            const ids = (woIds ?? []).filter(Boolean);
+            let slices = [], shifts = [];
+            const un = [];
+            try { shifts = await client.select('shift_definitions', { columns: 'code,minutes', limit: 50 }, session); } catch { un.push('shift_definitions'); }
+            if (ids.length) { try { slices = await client.select('production_plan_slices', { columns: 'id,work_order_id,shift_code,status,planned_date', filters: { work_order_id: `in.(${ids.join(',')})` }, limit: 500 }, session); } catch { un.push('production_plan_slices'); } }
+            return { slices, shifts, unreadable: un };
+        },
+        /** 017.01: açık kalemlerin termin riski taraması için toplu OKUMA (hazırlık RPC'si çağrılmaz). Okunamayan kaynak unreadable'a girer. */
+        async riskScanFacts() {
+            const un = [], got = {};
+            const q = async (key, table, columns, filters, limit) => { try { got[key] = await client.select(table, { columns, ...(filters ? { filters } : {}), limit }, session); } catch { got[key] = []; un.push(table); } };
+            await q('orders', 'orders', 'id,status,customer_po', null, 2000);
+            await q('items', 'order_items', 'id,order_id,product_id,qty,qty_produced,qty_shipped,due_date', null, 5000);
+            await q('wos', 'work_orders', 'id,order_item_id,status', null, 5000);
+            await q('ops', 'work_order_operations', 'id,work_order_id,op_no,status,qc_result,fp_recheck_required,setup_minutes_target,cycle_seconds_target', null, 20000);
+            await q('slices', 'production_plan_slices', 'id,work_order_id,shift_code,status', { status: 'in.(PLANNED,STARTED)' }, 5000);
+            await q('shifts', 'shift_definitions', 'code,minutes', null, 50);
+            await q('holds', 'quality_holds', 'id,work_order_id,status', { status: 'eq.OPEN' }, 2000);
+            await q('ncrs', 'quality_ncrs', 'id,work_order_id,status', null, 2000);
+            return { ...got, unreadable: un };
         },
         finalQualityDecide: (woId, approve, reason) => rpc('final_quality_decide', { p_wo: woId, p_approve: approve, p_reason: reason }),
         commercialRequirementsSet: (woId, types, reason, confirm) => rpc('commercial_requirements_set', { p_wo: woId, p_types: types ?? null, p_reason: reason, p_confirm: !!confirm }),

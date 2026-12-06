@@ -165,6 +165,10 @@ import { renderApprovalsScreen } from './screens/ApprovalsScreen.js';
 import { countGates, sourcesFor } from '../../../packages/domain/src/approvalWorkspace.js';
 import { renderWorkOrderHubScreen } from './screens/WorkOrderHubScreen.js';
 import { createWorkOrderHubApi } from './workOrderHubApi.js';
+import { createCamCockpitApi } from './camCockpitApi.js';
+import { createFixtureSetupApi } from './fixtureSetupApi.js';
+import { renderFixtureSetupScreen } from './screens/FixtureSetupScreen.js';
+import { renderCamCockpitScreen } from './screens/CamCockpitScreen.js';
 import { createWorkOrdersApi } from './workOrdersApi.js';
 import { createProductionApi } from './productionApi.js';
 import { createStockApi } from './stockApi.js';
@@ -467,6 +471,8 @@ export const ROUTES = [
     { path: '/urun-master', label: 'Ürün Master / Digital DNA', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => (q.get('urun') ? renderProductMasterScreen(el, createProductMasterApi(c, s), { product: q.get('urun'), tab: q.get('sekme') ?? undefined, embedBom: (host, productId, revisionId) => renderProductWorkspaceScreen(host, createProductWorkspaceApi(c, s), { product: productId, rev: revisionId, only: ['bom'] }) })
             : renderEntityGalleryScreen(el, galleryDeps(c, s), { kind: 'PRODUCT', listHref: '#/urun-liste', listLabel: 'Ürün Master listesi (tablo)' })) },
     { path: '/urun-liste', label: 'Ürün Master listesi', group: 'Yönetim', inMenu: false, render: (el, c, s, q) => renderProductMasterScreen(el, createProductMasterApi(c, s), { product: null, tab: undefined, ...(q.get('yeni') === '1' ? { creating: true } : {}) }) },
+    { path: '/cam-kokpiti', label: 'CAM Hazırlık Kokpiti', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderCamCockpitScreen(el, createCamCockpitApi(c, s)) },
+    { path: '/fikstur-setup', label: 'Fikstür ve Setup', group: 'Saha', inMenu: true, render: (el, c, s) => renderFixtureSetupScreen(el, createFixtureSetupApi(c, s)) },
     { path: '/muhendislik', label: 'Ürün mühendisliği (revizyon · reçete · CAM)', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => { const pw = createProductWorkspaceApi(c, s); return renderEngineeringScreen(el, createEngineeringApi(c, s), { ...(q.get('urun') ?? q.get('product') ? { product: (q.get('urun') ?? q.get('product')) } : {}), embed: (host, productId) => renderProductWorkspaceScreen(host, pw, { product: productId, only: ['routing'] }), embedBom: (host, productId, revisionId) => renderProductWorkspaceScreen(host, pw, { product: productId, rev: revisionId, only: ['bom'] }) }); } },
     { path: '/varliklar', label: 'Dijital Varlık Merkezi', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => {
             const f = q.get('f');

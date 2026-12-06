@@ -14,6 +14,8 @@ export const OPEN_RULES = {
     '/tedarikci-fatura': { any: ['PURCHASE_ORDER_MANAGE', 'ACCOUNTING_MUTATION'], economics: true },
     '/ana-veri-aktarim': { any: ['MASTER_DATA_IMPORT'] },
     '/muhendislik': { any: ['BOM_RELEASE'] },
+    '/cam-kokpiti': { any: ['BOM_RELEASE'] },
+    '/fikstur-setup': { any: ['BOM_RELEASE', 'TOOL_RECORD', 'TOOL_MASTER_CREATE'] },
     '/is-emri-ac': { any: ['WORK_ORDER_CREATE', 'WORK_ORDER_ASSIGN_MACHINE'], roles: ['ADMIN', 'MANAGEMENT'] },
     '/katalog': { any: ['ORDER_CREATE', 'PURCHASE_ORDER_MANAGE', 'MASTER_DATA_IMPORT', 'CUSTOMER_MANAGE', 'CUSTOMER_CONTACT_VIEW', 'BOM_RELEASE'] }, // Katalog Merkezi: each tab is further gated by its own entry (/musteriler, /tedarikciler, /urun-master) and by the server
     '/siparis-komuta': { any: ['ORDER_CREATE', 'ORDER_CONFIRM', 'WORK_ORDER_CREATE', 'COMMERCIAL_RELEASE', 'MANAGEMENT_RELEASE'] },
@@ -98,11 +100,11 @@ export const ROLE_HOME = {
     OPERATOR: ['/operator', '/is-karti', '/gorevler', '/terminal', '/varliklar', '/tara', '/giris-cikislarim', '/rozetlerim', '/zirvedekiler'],
     QUALITY: ['/kalite', '/is-emirleri', '/gorevler', '/dokumanlar', '/tara'],
     MAINTENANCE: ['/bakim', '/gorevler', '/takimhane', '/terminal'],
-    CAM: ['/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
+    CAM: ['/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
     PURCHASING: ['/talepler', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
     SHIPPING: ['/sevkiyat', '/depo', '/is-emirleri', '/tara', '/gorevler'],
-    MANAGEMENT: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/muhendislik', '/oee', '/gorevler'],
+    MANAGEMENT: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/cam-kokpiti', '/muhendislik', '/oee', '/gorevler'],
     ADMIN: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/personel-yetki', '/personel', '/gorevler'],
 };
 /** Operator-only users land directly on their own work screen. */

@@ -1,4 +1,5 @@
 import { fetchPilotFlags } from './pilotMark.js';
+import { createOrderCommandApi } from './orderCommandApi.js';
 export function createWorkOrderHubApi(client, session) {
     return {
         async list() {
@@ -20,6 +21,16 @@ export function createWorkOrderHubApi(client, session) {
                 return { ...w, productCode: p?.code ?? '?', productName: p?.name ?? '?', customerPo: (i && od.get(i.orderId)?.customerPo) || `İE ${w.id.slice(0, 8)}`, dueDate: i?.dueDate ?? null, ...(pf.has(w.id) ? { isPilot: true, pilotRetired: pf.retired(w.id) } : {}) };
             });
         },
+        /** 017: iş emrinin bağlı olduğu sipariş kalemi + kardeş iş emirleri (termin riski paneli için; yalnız okur). */
+        async riskItem(woId) {
+            const wo = (await client.select('work_orders', { columns: 'id,order_item_id', filters: { id: `eq.${woId}` } }, session))[0];
+            if (!wo) throw new Error('WORK_ORDER_NOT_FOUND');
+            const it = (await client.select('order_items', { columns: 'id,qty,qty_produced,qty_shipped,due_date', filters: { id: `eq.${wo.orderItemId}` } }, session))[0];
+            if (!it) throw new Error('ORDER_ITEM_NOT_FOUND');
+            const sib = await client.select('work_orders', { columns: 'id,status,qty_planned,qty_produced', filters: { order_item_id: `eq.${wo.orderItemId}` }, limit: 200 }, session);
+            return { id: it.id, qty: it.qty, qtyShipped: it.qtyShipped, qtyProduced: it.qtyProduced, dueDate: it.dueDate, workOrders: sib.map((x) => ({ id: x.id, status: x.status })) };
+        },
+        riskApi: () => createOrderCommandApi(client, session),
         async readiness(id) {
             const wo = (await client.select('work_orders', { columns: 'order_item_id,product_revision_id,cam_program_id', filters: { id: `eq.${id}` } }, session))[0];
             if (!wo)

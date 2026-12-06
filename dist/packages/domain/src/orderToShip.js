@@ -17,7 +17,7 @@ const REASON_TR = {
     'MATERIAL_REQUIREMENT_UNKNOWN:NO_REVISION': 'ürün revizyonu bağlı değil', 'MATERIAL_REQUIREMENT_UNKNOWN:BOM_EMPTY': 'BOM boş — malzeme ihtiyacı bilinmiyor',
     'TOOL_REQUIREMENT_UNKNOWN:NO_CAM_PROGRAM': 'CAM programı bağlı değil — takım ihtiyacı bilinmiyor', 'TOOL_REQUIREMENT_UNKNOWN:CAM_NO_TOOLS': 'CAM programında takım listesi yok',
 };
-const reasonText = (r) => (r ? (REASON_TR[r] ?? (r.startsWith('MATERIAL_SHORTAGE:') ? `malzeme eksik: ${r.split(':')[1]}` : r.startsWith('TOOL_NOT_READY:') ? `takım hazır değil: ${r.split(':')[1]}` : r)) : '');
+export const reasonText = (r) => (r ? (REASON_TR[r] ?? (r.startsWith('MATERIAL_SHORTAGE:') ? `malzeme eksik: ${r.split(':')[1]}` : r.startsWith('TOOL_NOT_READY:') ? `takım hazır değil: ${r.split(':')[1]}` : r)) : '');
 const n = (x) => Number(x) || 0;
 /** facts: { orderStatus, item, wos[], readiness: Map(woId->rows), ops[], lots[], holds[], ncrs[], approvals[], shipments[], invoices[], unreadable: Set|string[] } (camelCase) */
 export function buildChain(facts) {

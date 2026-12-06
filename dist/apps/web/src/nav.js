@@ -81,6 +81,8 @@ export const NAV_TREE = [
     { id: 'cam', short: 'CAM', title: 'CAM & MÜHENDİSLİK', icon: 'gear', items: [
             { path: '/urun-calisma', label: 'Ürün Çalışma Alanı', icon: 'book' },
             { path: '/urun-master', label: 'Ürün Kartları', icon: 'book' },
+            { path: '/cam-kokpiti', label: 'CAM Hazırlık Kokpiti', icon: 'gear' },
+            { path: '/fikstur-setup', label: 'Fikstür ve Setup', icon: 'wrench' },
             { path: '/muhendislik', label: 'CAM / Programlama', icon: 'gear' },
             { path: '/rota', label: 'Rota / Operasyon', icon: 'link' },
             { path: '/rota-hazirlik', label: 'Rota Hazırlık (CUT/PREP · uç payı)', icon: 'link' },
