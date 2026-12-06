@@ -24,6 +24,13 @@ export function createToolAssemblyApi(client, session) {
         spindleSet: (a) => rpc('machine_spindle_spec_set', { p_machine: a.machine, p_taper: a.taper, p_max_rpm: a.maxRpm || null }),
         lifeSetRated: (a) => rpc('tool_life_set_rated', { p_tool: a.tool, p_minutes: a.minutes, p_note: a.note }),
         lifeAddUsage: (a) => rpc('tool_life_add_usage', { p_tool: a.tool, p_minutes: a.minutes, p_note: a.note || null, p_request_id: a.requestId }),
+        // r29 · 028.04 trend ve 023.03 hareket geçmişi (yalnız okuma)
+        presetStats: async (assembly) => { const r = await rpc('tool_preset_stats', { p_assembly: assembly }); return Array.isArray(r) ? r[0] : r; },
+        lifeTrend: (tool, weeks = 8) => rpc('tool_life_trend', { p_tool: tool, p_weeks: weeks }),
+        movements: (tool, limit = 50) => rpc('tool_movement_history', { p_tool: tool, p_limit: limit }),
+        // r29 · CNC telemetrisinden ÜST SINIR önerisi; yazma yalnız kullanıcı onayıyla ve sunucu hesabıyla (istemci dakika göndermez)
+        telemetrySuggest: (tool) => rpc('tool_life_telemetry_suggest', { p_tool: tool }),
+        telemetryApply: (assembly, lastEventId) => rpc('tool_life_telemetry_apply', { p_assembly: assembly, p_last_event_id: lastEventId }),
         lifeReset: (a) => rpc('tool_life_reset', { p_tool: a.tool, p_reason: a.reason }),
         disassemble: (assembly, reason) => rpc('tool_assembly_disassemble', { p_assembly: assembly, p_reason: reason }),
     };

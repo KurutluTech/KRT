@@ -120,9 +120,10 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
                 catch {
                     cncRow = null;
                 }
+                let spindle; try { spindle = (await sel('machine_spindle_specs', 'machine_id,taper,max_rpm', { machine_id: `eq.${id}` }, undefined, 1))[0] ?? null; } catch { spindle = undefined; }
                 const [st, tone] = MACHINE_STATUS_TR[m.status] ?? [m.status, ''];
                 return { kind, id, title: `${await pilotPrefix(id)}${m.code} · ${m.name}`, subtitle: m.category ?? 'Kategori belirtilmemiş', status: pill(st, tone), createdAt: m.createdAt, links: [], cncConnected: cncRow !== null, machineHeadline: (() => { const ms = machineStateOf({ status: m.status, active: wos.map((w) => ({ runStatus: w.status, stale: staleIds.has(w.id) })), cnc: cncRow }); return displayKey(ms); })(),
-                    kpis: [{ label: 'Aktif iş emri', value: String(wos.length) }, { label: 'Açık bakım/arıza', value: String(tickets.length) }, { label: 'Toplam duruş', value: m.totalDownMinutes === null ? 'BİLİNMİYOR' : `${num(m.totalDownMinutes)} dk` },
+                    kpis: [{ label: 'Aktif iş emri', value: String(wos.length) }, { label: 'Açık bakım/arıza', value: String(tickets.length) }, { label: 'Mil konisi', value: spindle === undefined ? 'OKUNAMADI' : spindle ? `${spindle.taper}${spindle.maxRpm ? ` · ${num(spindle.maxRpm)} dev/dk` : ''}` : 'GİRİLMEMİŞ (takım uyumu BİLİNMİYOR)' }, { label: 'Toplam duruş', value: m.totalDownMinutes === null ? 'BİLİNMİYOR' : `${num(m.totalDownMinutes)} dk` },
                         { label: m.status === 'DOWN' ? 'DOWN başlangıcı' : 'Fiziksel durum', value: m.status === 'DOWN' ? ts(m.downSince) : cncRow ? (cncRow.link === 'UP' ? `CNC: ${{ CNC_ACTIVE: 'ÇALIŞIYOR', CNC_STOPPED: 'DURUYOR', CNC_FEED_HOLD: 'FEED HOLD', CNC_INTERRUPTED: 'KESİNTİ', CNC_ALARM: 'ALARM / ACİL STOP' }[cncRow.state] ?? 'BİLİNMİYOR'}` : 'CNC verisi BAYAT') : 'BİLİNMİYOR (CNC bağlantısı yok)' }] };
             }
             case 'WORK_ORDER': {
@@ -539,6 +540,9 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
             await client.rpc('create_task', { p_title: input.title, p_description: input.description, p_assignee_user: null, p_assignee_role: input.role, p_starts_at: null, p_due_at: null, p_source_type: src, p_source_id: id, p_requires_evidence: false, p_client_request_id: input.requestId }, session);
         },
         async reportMachineFault(machineId, reason, severity) { await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }, session); },
+        // r29: tezgâh mil konisi / azami devir (Makine Pasaportu). Okuma: kayıt yoksa null (UYDURMA YOK); yazma yalnız TOOL_MASTER_CREATE yetkisiyle, sunucuda kapılı.
+        async spindleSpec(machineId) { try { return (await sel('machine_spindle_specs', 'machine_id,taper,max_rpm,set_at', { machine_id: `eq.${machineId}` }, undefined, 1))[0] ?? null; } catch { return undefined; } },
+        async setSpindleSpec(machineId, taper, maxRpm) { await client.rpc('machine_spindle_spec_set', { p_machine: machineId, p_taper: taper, p_max_rpm: maxRpm }, session); },
         async setMachineDown(machineId, reason, severity) { await client.rpc('set_machine_down', { p_machine_id: machineId, p_reason: reason, p_ticket_severity: severity }, session); },
         async ticketDecision(ticketId) {
             const rows = (await loadMaintenanceTests(client, session)).filter((r) => r.id === ticketId);
