@@ -15,6 +15,16 @@ export function createToolAssemblyApi(client, session) {
         createAssembly: (a) => rpc('tool_assembly_create', { p_code: a.code, p_tool: a.tool, p_holder: a.holder, p_stick_out: a.stickOut || null, p_nominal: a.nominal || null, p_tol: a.tol || null }),
         recordPreset: (a) => rpc('tool_preset_record', { p_assembly: a.assembly, p_length: a.length, p_diameter: a.diameter || null, p_runout: a.runout ?? null, p_instrument: a.instrument, p_source: 'MANUAL' }),
         markReady: (assembly, wo, op) => rpc('tool_assembly_mark_ready', { p_assembly: assembly, p_wo: wo || null, p_op: op || null }),
+        // r28 · 025/028
+        presetImport: (batch, instrument, rows) => rpc('tool_preset_import', { p_batch: batch, p_instrument: instrument, p_rows: rows }),
+        passport: (code) => rpc('tool_assembly_passport', { p_code: code }),
+        compat: (assembly, wo, op) => rpc('tool_assembly_compat', { p_assembly: assembly, p_wo: wo || null, p_op: op ?? null }),
+        machines: () => sel('machines', 'id,code,name', null, 'code.asc', 200),
+        spindleSpecs: () => sel('machine_spindle_specs', 'machine_id,taper,max_rpm,set_at', null, null, 200),
+        spindleSet: (a) => rpc('machine_spindle_spec_set', { p_machine: a.machine, p_taper: a.taper, p_max_rpm: a.maxRpm || null }),
+        lifeSetRated: (a) => rpc('tool_life_set_rated', { p_tool: a.tool, p_minutes: a.minutes, p_note: a.note }),
+        lifeAddUsage: (a) => rpc('tool_life_add_usage', { p_tool: a.tool, p_minutes: a.minutes, p_note: a.note || null, p_request_id: a.requestId }),
+        lifeReset: (a) => rpc('tool_life_reset', { p_tool: a.tool, p_reason: a.reason }),
         disassemble: (assembly, reason) => rpc('tool_assembly_disassemble', { p_assembly: assembly, p_reason: reason }),
     };
 }

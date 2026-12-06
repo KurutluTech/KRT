@@ -46,3 +46,41 @@ export function toolLife(t) {
     const pct = Math.round((used / rated) * 1000) / 10;
     return { state: pct >= 100 ? 'EXPIRED' : pct >= 85 ? 'SOON' : 'OK', pct };
 }
+
+/** 026: presetter/Nikken CSV satırları. Gerçek cihaz çıktı biçimi DOĞRULANMADI → başlık eşlemesi açık ve sıkı; tanınmayan/eksik satır gerekçeyle reddedilir, tahmin edilmez. */
+const norm = (s) => String(s ?? '').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const HEAD = { assembly_code: ['montaj', 'montaj kodu', 'assembly', 'assembly code', 'asm', 'kod', 'tool id', 'takim kodu'], length_mm: ['boy', 'boy mm', 'uzunluk', 'length', 'length mm', 'z', 'z mm', 'olculen boy'], diameter_mm: ['cap', 'cap mm', 'dia', 'diameter', 'diameter mm', 'x', 'x mm', 'radius dia'], runout_um: ['runout', 'runout um', 'salgi', 'salgi um', 'tir'], measured_at: ['zaman', 'tarih', 'olcum zamani', 'measured at', 'date', 'datetime', 'timestamp'] };
+const toNum = (v, comma) => { const t = String(v ?? '').trim(); if (t === '') return null; const x = Number(comma ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.')); return Number.isFinite(x) ? x : NaN; };
+export function parsePresetCsv(text) {
+    const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) return { rows: [], errors: [{ line: 1, text: 'Başlık ve en az bir veri satırı gerekir.' }], delimiter: null };
+    const delim = [';', '\t', ','].map((d) => [d, lines[0].split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const heads = lines[0].split(delim).map(norm), col = {};
+    for (const [key, names] of Object.entries(HEAD)) { const i = heads.findIndex((x) => names.includes(x)); if (i >= 0) col[key] = i; }
+    if (col.assembly_code === undefined || col.length_mm === undefined) return { rows: [], errors: [{ line: 1, text: `Başlıkta "Montaj kodu" ve "Boy" sütunları bulunamadı (bulunan: ${heads.join(' | ')}).` }], delimiter: delim };
+    const rows = [], errors = [], decComma = delim !== ',';
+    for (let n = 1; n < lines.length; n++) {
+        const c = lines[n].split(delim), line = n + 1;
+        const code = String(c[col.assembly_code] ?? '').trim(), len = toNum(c[col.length_mm], decComma);
+        if (!code) { errors.push({ line, text: 'Montaj kodu boş.' }); continue; }
+        if (len === null || Number.isNaN(len) || len <= 0) { errors.push({ line, text: `Boy geçersiz: "${c[col.length_mm] ?? ''}"` }); continue; }
+        const dia = col.diameter_mm === undefined ? null : toNum(c[col.diameter_mm], decComma), run = col.runout_um === undefined ? null : toNum(c[col.runout_um], decComma);
+        if (Number.isNaN(dia) || Number.isNaN(run)) { errors.push({ line, text: 'Çap veya runout sayı değil.' }); continue; }
+        let at = null;
+        if (col.measured_at !== undefined && String(c[col.measured_at] ?? '').trim()) { const d = new Date(String(c[col.measured_at]).trim().replace(' ', 'T')); if (Number.isNaN(d.getTime())) { errors.push({ line, text: `Ölçüm zamanı okunamadı: "${c[col.measured_at]}"` }); continue; } at = d.toISOString(); }
+        rows.push({ assembly_code: code, length_mm: len, diameter_mm: dia, runout_um: run, measured_at: at });
+    }
+    if (rows.length > 500) return { rows: [], errors: [{ line: 0, text: `En fazla 500 satır aktarılır (dosyada ${rows.length}).` }], delimiter: delim };
+    return { rows, errors, delimiter: delim };
+}
+/** 026.02: montaj etiketi içeriği (operatörün tezgâha elle gireceği değerler + QR yükü). Ölçü yoksa "ÖLÇÜ YOK" yazar; değer uydurmaz. */
+export function labelModel(P) {
+    if (!P?.assembly) return null;
+    const a = P.assembly, pr = P.preset;
+    return { qr: P.qr, title: a.assemblyCode, lines: [
+        `Takım: ${P.tool?.code ?? '?'} · ${P.tool?.toolType ?? '?'}`, `Holder: ${P.holder?.code ?? '?'} · ${P.holder?.taper ?? '?'}`,
+        `Nominal: ${a.nominalLengthMm ?? '—'} ± ${a.lengthToleranceMm ?? '—'} mm`,
+        pr ? `Ölçülen boy: ${pr.lengthMm} mm · Ø ${pr.diameterMm ?? '—'} · runout ${pr.runoutUm ?? '—'} µm` : 'ÖLÇÜ YOK — etiket hazır değildir',
+        pr ? `Ölçüm: ${String(pr.measuredAt).slice(0, 16).replace('T', ' ')} · ${pr.instrument}${pr.withinTolerance === false ? ' · TOLERANS DIŞI' : ''}` : '',
+    ].filter(Boolean) };
+}
