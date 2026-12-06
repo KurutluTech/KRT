@@ -36,7 +36,7 @@ export function setupSheetPrintModel({ sheet, product, machine, fixture }) {
         lines: [
             ['Ürün', `${product?.code ?? '—'} ${product?.name ?? ''}`.trim()], ['Operasyon', sheet?.opNo ? `OP${sheet.opNo}` : '—'], ['Makine', machine?.code ?? 'tanımsız'],
             ['Fikstür', fixture ? `${fixture.code} ${fixture.name}` : 'tanımsız'], ['İş koordinatı', sheet?.workOffset ?? '—'], ['Sıfır noktası', sheet?.zeroPoint ?? '—'],
-            ['Planlı kurulum', sheet?.setupMinutesPlanned ? `${sheet.setupMinutesPlanned} dk` : '—'], ['Talimat', sheet?.instructions ?? '—'], ['Sürüm / durum', `v${sheet?.version ?? '?'} · ${sheet?.state ?? '?'}`],
+            ['Planlı kurulum', sheet?.setupMinutesPlanned ? `${sheet.setupMinutesPlanned} dk` : '—'], ['Talimat', sheet?.instructions ?? '—'], ['Görsel / teknik doküman', sheet?.visualDocTitle ?? (sheet?.visualDocumentId ? 'bağlı (başlık okunamadı)' : 'bağlı değil')], ['Sürüm / durum', `v${sheet?.version ?? '?'} · ${sheet?.state ?? '?'}`],
         ],
         qr: sheet?.id ? `KMI:SETUP:${sheet.id}` : null,
     };

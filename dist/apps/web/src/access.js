@@ -15,6 +15,7 @@ export const OPEN_RULES = {
     '/ana-veri-aktarim': { any: ['MASTER_DATA_IMPORT'] },
     '/muhendislik': { any: ['BOM_RELEASE'] },
     '/cam-kokpiti': { any: ['BOM_RELEASE'] },
+    '/takimhane-montaj': { any: ['TOOL_RECORD', 'TOOL_MASTER_CREATE'] },
     '/fikstur-setup': { any: ['BOM_RELEASE', 'TOOL_RECORD', 'TOOL_MASTER_CREATE'] },
     '/is-emri-ac': { any: ['WORK_ORDER_CREATE', 'WORK_ORDER_ASSIGN_MACHINE'], roles: ['ADMIN', 'MANAGEMENT'] },
     '/katalog': { any: ['ORDER_CREATE', 'PURCHASE_ORDER_MANAGE', 'MASTER_DATA_IMPORT', 'CUSTOMER_MANAGE', 'CUSTOMER_CONTACT_VIEW', 'BOM_RELEASE'] }, // Katalog Merkezi: each tab is further gated by its own entry (/musteriler, /tedarikciler, /urun-master) and by the server
@@ -99,8 +100,8 @@ export function canOpen(path, a) {
 export const ROLE_HOME = {
     OPERATOR: ['/operator', '/is-karti', '/gorevler', '/terminal', '/varliklar', '/tara', '/giris-cikislarim', '/rozetlerim', '/zirvedekiler'],
     QUALITY: ['/kalite', '/is-emirleri', '/gorevler', '/dokumanlar', '/tara'],
-    MAINTENANCE: ['/bakim', '/gorevler', '/takimhane', '/terminal'],
-    CAM: ['/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
+    MAINTENANCE: ['/bakim', '/gorevler', '/takimhane', '/takimhane-montaj', '/terminal'],
+    CAM: ['/takimhane-montaj', '/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
     PURCHASING: ['/talepler', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
     SHIPPING: ['/sevkiyat', '/depo', '/is-emirleri', '/tara', '/gorevler'],

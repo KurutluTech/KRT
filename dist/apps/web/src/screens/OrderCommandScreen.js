@@ -108,7 +108,7 @@ export async function renderOrderCommandScreen(container, api, state = {}) {
         const trans = [['CONFIRMED', 'Siparişi onayla', 'primary'], ['CANCELLED', 'Siparişi iptal et', 'danger']];
         const transBtns = trans.filter(([to]) => canTransitionOrderStatus(st, to).ok && (to === 'CANCELLED' ? p.canCancel : p.canConfirm)).map(([to, label, cls]) => h('button', { type: 'button', class: cls, 'data-testid': `oc-to-${to}`, onClick: act(async () => { const r = reasonOf(`${label}: gerekçe (en az 5 karakter)`); if (!r)
                 throw new Error('REASON_REQUIRED'); await api.transition(id, to, r); }) }, label));
-        const itemCard = (it) => { const c = itemCard0(it); c.append(drawDeliveryRisk(it, api), drawOrderToShip(it, st, api)); return c; };
+        const itemCard = (it) => { const c = itemCard0(it); c.append(drawDeliveryRisk({ ...it, orderId: it.orderId ?? id }, api), drawOrderToShip(it, st, api)); return c; };
         const itemCard0 = (it) => {
             const editable = p.canChange && ['DRAFT', 'CONFIRMED', 'IN_PRODUCTION'].includes(st);
             const qty = h('input', { type: 'text', inputmode: 'decimal', 'data-testid': `oc-qty-${it.lineNo}`, value: String(it.qty) });

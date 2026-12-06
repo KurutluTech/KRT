@@ -14,6 +14,8 @@ export function createFixtureSetupApi(client, session) {
         revisions: () => sel('product_revisions', 'id,product_id,revision,status', { status: 'neq.OBSOLETE' }, 'created_at.desc', 500),
         products: () => sel('products', 'id,code,name', null, 'code.asc', 2000),
         machines: () => sel('machines', 'id,code,name', null, 'code.asc', 500),
+        documents: () => sel('documents', 'id,doc_type,title,entity_type,entity_id,status', { status: 'eq.ACTIVE' }, 'created_at.desc', 3000),
+        docVersions: () => sel('document_versions', 'id,document_id,version_no,file_name,mime_type', null, 'version_no.desc', 6000),
         routingSetup: () => sel('routing_operations', 'product_revision_id,op_no,setup_minutes_target', { active: 'eq.true' }, null, 5000),
         saveSheet: (a) => rpc('setup_sheet_save', { p_rev: a.rev, p_op_no: a.opNo, p_machine: a.machine || null, p_fixture: a.fixture || null, p_offset: a.offset || null, p_zero: a.zero || null, p_minutes: a.minutes || null, p_instructions: a.instructions || null, p_visual: a.visual || null }),
         approveSheet: (id, note) => rpc('setup_sheet_approve', { p_id: id, p_note: note }),

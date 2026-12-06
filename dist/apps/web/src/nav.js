@@ -89,6 +89,7 @@ export const NAV_TREE = [
         ] },
     { id: 'tool', short: 'Takımhane', title: 'TAKIMHANE', icon: 'spindle', items: [
             { path: '/takimhane', label: 'Takım Odası', icon: 'wrench' },
+            { path: '/takimhane-montaj', label: 'Holder ve Montaj', icon: 'wrench' },
             { path: '/takim-kartlari', label: 'Takım kartları', icon: 'spindle' },
         ] },
     { id: 'qc', short: 'Kalite', title: 'KALİTE & METROLOJİ', icon: 'shield', items: [

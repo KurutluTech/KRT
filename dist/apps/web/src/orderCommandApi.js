@@ -49,6 +49,12 @@ export function createOrderCommandApi(client, session) {
             await q('ncrs', 'quality_ncrs', 'id,work_order_id,status', null, 2000);
             return { ...got, unreadable: un };
         },
+        // r27 · 017.05–.07: risk bildirimi ve danışman kaydı. Yazma yalnız RPC (RISK_MANAGE kapısı sunucuda); termin/kapasite/süre DEĞİŞMEZ.
+        riskSync: (x) => rpc('risk_alert_sync', { p_order: x.orderId, p_item: x.itemId, p_state: x.state, p_causes: x.causes, p_basis: x.basis, p_create_task: true }),
+        activeAlerts: () => client.select('delivery_risk_alerts', { columns: 'id,order_item_id,risk_state,seen_count,task_id,first_seen_at,last_seen_at', filters: { state: 'eq.ACTIVE' }, limit: 2000 }, session),
+        adviceList: (itemId) => client.select('delay_advice_records', { columns: 'id,advice_text,basis,scenarios,missing,data_complete,proposed_eta,state,created_at,decided_at,decision_note', filters: { order_item_id: `eq.${itemId}` }, order: 'created_at.desc', limit: 20 }, session),
+        adviceRecord: (x) => rpc('delay_advice_record', { p_order: x.orderId, p_item: x.itemId, p_text: x.text, p_basis: x.basis, p_scenarios: x.scenarios, p_missing: x.missing, p_data_complete: x.dataComplete, p_eta: x.eta }),
+        adviceDecide: (id, decision, note) => rpc('delay_advice_decide', { p_id: id, p_decision: decision, p_note: note }),
         finalQualityDecide: (woId, approve, reason) => rpc('final_quality_decide', { p_wo: woId, p_approve: approve, p_reason: reason }),
         commercialRequirementsSet: (woId, types, reason, confirm) => rpc('commercial_requirements_set', { p_wo: woId, p_types: types ?? null, p_reason: reason, p_confirm: !!confirm }),
         commercialDocSave: (woId, type, no, note) => rpc('commercial_doc_save', { p_wo: woId, p_type: type, p_doc_no: no, p_note: note ?? null }),

@@ -3,6 +3,7 @@
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import qrcode from '../vendor/qrcode-generator.js';
 import { buildCamQueue, programCompliance, CAM_STATE_TR } from '../../../../packages/domain/src/camPrep.js';
+import { physicalPrep, PREP_STATE_TR } from '../../../../packages/domain/src/toolPrep.js';
 import { errorText } from '../errorText.js';
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const CHIP = { OK: 'chip', NORMAL: 'chip', UNKNOWN: 'chip warn', HIGH: 'chip warn', LATE: 'chip bad' };
@@ -14,6 +15,21 @@ export async function renderCamCockpitScreen(container, api, today = todayIso())
     mount(container, h('div', { class: 'card' }, 'Yükleniyor…'));
     let f;
     try { f = await api.facts(); } catch (e) { mount(container, h('div', { class: 'banner bad', 'data-testid': 'cam-error' }, errorText(e))); return; }
+    let people = [], links = [], prepByOp = new Map();
+    try { people = (await api.people?.()) ?? []; } catch { people = []; }
+    try { links = (await api.taskLinks?.()) ?? []; } catch { links = []; }
+    try { for (const x of (f.ops ?? []).filter((o) => o.camProgramId && o.opKind !== 'CUT_PREP').slice(0, 150)) { try { prepByOp.set(`${x.workOrderId}:${x.opNo}`, (await api.toolPrep?.(x.workOrderId, x.opNo)) ?? []); } catch { /* okunamadı: hazır gösterilmez */ } } } catch { /* yok */ }
+    const KIND_TR = { NC_REVIEW: 'NC program incelemesi', PROGRAM_PREP: 'Program hazırlığı', TOOL_PREP: 'Takım hazırlığı', SETUP_PREP: 'Setup hazırlığı' };
+    const redraw = () => renderCamCockpitScreen(container, api, today);
+    const taskForm = (x) => {
+        const kind = h('select', { 'data-testid': 'cam-task-kind' }, ...Object.entries(KIND_TR).map(([k, v]) => h('option', { value: k }, v)));
+        const who = h('select', { 'data-testid': 'cam-task-who' }, h('option', { value: '' }, 'CAM rolü (kişi seçilmedi)'), ...people.map((p) => h('option', { value: p.userId }, p.name)));
+        const due = h('input', { type: 'date', 'data-testid': 'cam-task-due' }), note = h('input', { placeholder: 'Not', 'data-testid': 'cam-task-note' }), msg = h('span', { class: 'mut' });
+        const open = links.filter((l) => l.camProgramId === x.programId && (l.workOrderId ?? null) === x.woId);
+        return h('details', { style: 'margin-top:4px' }, h('summary', {}, `Programa özel görev ata${open.length ? ` (${open.length} kayıtlı)` : ''}`),
+            ...open.map((l) => h('div', { class: 'mut' }, `• ${KIND_TR[l.kind] ?? l.kind} · OP${l.opNo ?? '—'} · NC ${l.ncSha256 ? String(l.ncSha256).slice(0, 8) : '—'}`)),
+            h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, kind, who, due, note, h('button', { type: 'button', 'data-testid': 'cam-task-go', onClick: async () => { try { msg.textContent = 'Kaydediliyor…'; await api.assignTask({ programId: x.programId, kind: kind.value, assignee: who.value, woId: x.woId, due: due.value ? `${due.value}T17:00:00+03:00` : null, note: note.value, requestId: `cam-${x.programId}-${kind.value}-${x.woId}-${Date.now()}` }); await redraw(); } catch (e) { msg.className = 'banner bad'; msg.textContent = errorText(e); } } }, 'Görevi ata'), msg));
+    };
     const mach = new Map((f.machines ?? []).map((m) => [m.id, m.code ?? m.name]));
     const queue = buildCamQueue({ today, wos: f.wos, ops: f.ops, programs: f.programs, programTools: f.programTools, tools: f.tools });
     const comp = programCompliance({ programs: f.programs, ops: f.ops, wos: f.wos });
@@ -23,11 +39,15 @@ export async function renderCamCockpitScreen(container, api, today = todayIso())
         h('span', { class: x.state === 'READY' ? 'chip' : 'chip bad' }, x.label), ' ', h('span', { class: CHIP[x.risk.level] }, x.risk.text),
         h('div', { class: 'mut' }, `İş emri ${String(x.woId).slice(0, 8)} · OP${x.opNo} · plan ${x.plannedDate ?? '—'} · makine ${x.machineId ? (mach.get(x.machineId) ?? String(x.machineId).slice(0, 8)) : 'atanmadı'}${x.identity ? ' · ' + x.identity : ''}`),
         x.fix ? h('div', { class: 'mut' }, `Çözüm: ${x.fix}`) : null,
+        (() => { const rows = prepByOp.get(`${x.woId}:${x.opNo}`); if (rows === undefined) return null; const pp = physicalPrep(rows); return h('div', { class: pp.ready ? 'mut' : 'mut', 'data-testid': 'cam-physical-prep', 'data-ready': String(pp.ready) }, `Fiziksel takım hazırlığı (montaj + preset): ${pp.text}. CAM takım ihtiyacı ayrı, fiziksel hazırlık ayrıdır.`); })(),
         x.missingTools.length ? h('div', { class: 'mut', 'data-testid': 'cam-missing-tools' }, `Eksik takım: ${x.missingTools.map((t) => `${t.toolType} ×${t.lack}`).join(', ')}`) : null,
         h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;margin-top:4px' },
             h('a', { href: `#/is-emirleri?wo=${x.woId}`, class: 'woc-link' }, 'İş emrini aç →'),
             x.state !== 'READY' ? h('a', { href: `#/gorevler?kaynak=WORK_ORDER&id=${x.woId}`, class: 'woc-link', 'data-testid': 'cam-assign' }, x.state === 'TOOLS_MISSING' ? 'Takım hazırlık görevi ata →' : 'CAM görevi ata →') : null,
-            x.state === 'TOOLS_MISSING' ? h('a', { href: `#/takim-hazirlik?is=${x.woId}${x.machineId ? '&makine=' + x.machineId : ''}`, class: 'woc-link' }, 'Takım hazırlığına git →') : null));
+            x.programId ? null : null,
+            x.state === 'TOOLS_MISSING' ? h('a', { href: `#/takim-hazirlik?is=${x.woId}${x.machineId ? '&makine=' + x.machineId : ''}`, class: 'woc-link' }, 'Takım hazırlığına git →') : null,
+            h('a', { href: '#/takimhane-montaj', class: 'woc-link' }, 'Holder / montaj / preset →')),
+        x.programId && api.assignTask ? taskForm(x) : null);
     const cRow = (c) => h('div', { class: 'card', 'data-testid': 'cam-prog', 'data-ok': String(c.ok), style: 'margin:6px 0;padding:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, qrNode(c.identity),
         h('div', {}, h('b', {}, `${c.programNo} ${c.rev}`), ' ', h('span', { class: c.ok ? 'chip' : 'chip bad' }, c.ok ? 'UYGUN' : 'UYGUN DEĞİL'), h('div', { class: 'mut' }, `${c.status} · ${c.identity} · kullanan operasyon: ${c.usedBy}`), c.issues.length ? h('div', { class: 'mut' }, `Sorun: ${c.issues.join('; ')}`) : null));
     mount(container, h('div', { class: 'card', 'data-testid': 'cam-root' }, h('h1', {}, 'CAM Hazırlık Kokpiti'),
