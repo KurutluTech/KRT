@@ -20,6 +20,10 @@ export function createToolroomApi(client, session) {
         async scrap(toolId, reason) {
             return client.rpc('transition_tool_location', { p_tool_id: toolId, p_to_location: 'SCRAP', p_reason: reason }, session);
         },
+        // r30 · 024.01/.03 fiziksel takım (kesici örneği) kaydı: sunucu TOOL_MASTER_CREATE ister; kod tekrarı reddedilir, mevcut kayıt değişmez
+        async createTool(code, toolType, lifeMinutesRated) {
+            return client.rpc('create_tool', { p_code: code, p_tool_type: toolType, p_life_minutes_rated: lifeMinutesRated }, session);
+        },
         async recordWear(toolId, additionalMinutes) {
             return client.rpc('record_tool_wear', { p_tool_id: toolId, p_additional_minutes: additionalMinutes }, session);
         },

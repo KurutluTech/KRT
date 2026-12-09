@@ -3,6 +3,7 @@
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { HOLDER_TYPE_TR, ASM_STATE_TR, PREP_STATE_TR, LEVEL_TR, LIFE_TR, presetVerdict, prepQueue, toolLife, parsePresetCsv, labelModel } from '../../../../packages/domain/src/toolPrep.js';
 import { errorText } from '../errorText.js';
+import { toolroomKpi } from '../../../../packages/domain/src/toolroomKpi.js';
 import { presetCapability } from '../../../../packages/domain/src/presetCapability.js';
 import { lifeTrendSummary } from '../../../../packages/domain/src/toolLifeTrend.js';
 import qrcode from '../vendor/qrcode-generator.js';
@@ -100,7 +101,9 @@ export async function renderToolAssemblyScreen(container, api, today = new Date(
     };
     mount(container, h('div', { class: 'card', 'data-testid': 'ta-root' }, h('h1', {}, 'Holder, Takım Montajı ve Preset'),
         ...(unreadable.length ? [h('div', { class: 'banner warn' }, `Okunamayan kaynak: ${[...new Set(unreadable)].join(', ')} — bu bölümler eksik olabilir (yetki ya da sunucu güncellemesi bekleniyor).`)] : []), msg,
-        h('h2', {}, 'Takımhane hazırlık kuyruğu (CAM ihtiyacı ↔ fiziksel hazır)'), h('div', { class: 'mut', 'data-testid': 'ta-q-count' }, `Açık operasyon: ${queue.length} · hazır: ${queue.filter((x) => x.level === 'HAZIR').length} · plan tarihi geçmiş: ${queue.filter((x) => x.level === 'KRITIK').length}`), ...(queue.length ? queue.slice(0, 60).map(qCard) : [h('div', { class: 'mut' }, 'CAM takım ihtiyacı kayıtlı açık operasyon yok (okunamadıysa yukarıdaki uyarıya bakın).')]),
+        h('h2', {}, 'Takımhane hazırlık kuyruğu (CAM ihtiyacı ↔ fiziksel hazır)'),
+        (() => { const k = toolroomKpi(queue, tools, toolLife); return h('div', { class: 'mut', 'data-testid': 'ta-kpi', style: 'margin:4px 0' }, `PANO · hazır oranı: ${k.readyShare == null ? 'veri yok' : '%' + k.readyShare} · açık operasyon ${k.open} (kritik ${k.byLevel.KRITIK}, yüksek ${k.byLevel.YUKSEK}, plan tarihi yok ${k.noPlanDate}) · eksik takım ${k.missingTotal} · preset dışı ${k.presetOut} · en eski gecikme ${k.oldestWaitDays == null ? '—' : k.oldestWaitDays + ' gün'} · ömrü dolan ${k.toolsExpired}, yaklaşan ${k.toolsSoon}, ömrü tanımsız ${k.toolsUndefined}`); })(),
+ h('div', { class: 'mut', 'data-testid': 'ta-q-count' }, `Açık operasyon: ${queue.length} · hazır: ${queue.filter((x) => x.level === 'HAZIR').length} · plan tarihi geçmiş: ${queue.filter((x) => x.level === 'KRITIK').length}`), ...(queue.length ? queue.slice(0, 60).map(qCard) : [h('div', { class: 'mut' }, 'CAM takım ihtiyacı kayıtlı açık operasyon yok (okunamadıysa yukarıdaki uyarıya bakın).')]),
         h('h2', {}, 'Takım ömrü ve değişim uyarısı'), h('div', { class: 'mut', 'data-testid': 'ta-life-count' }, `Ömrü dolan: ${lifeRows.filter((x) => x.l.state === 'EXPIRED').length} · değişimi yakın: ${lifeRows.filter((x) => x.l.state === 'SOON').length} · ömrü tanımsız: ${tools.filter((t) => toolLife(t).state === 'UNDEFINED').length}`),
         ...lifeRows.slice(0, 40).map((x) => h('div', { class: 'mut', 'data-testid': 'ta-life-row', 'data-state': x.l.state }, `${x.t.code} · ${x.t.toolType} · %${x.l.pct} · ${LIFE_TR[x.l.state]} · konum ${x.t.location ?? '—'}`)),
         h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:4px 0' }, lfT, lfM, lfN,

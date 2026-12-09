@@ -134,6 +134,22 @@ export async function renderToolroomScreen(container, deps, banner) {
         loadError ? (h("div", { class: "banner error", "data-testid": "toolroom-load-error" },
             "Y\u00FCklenemedi: ",
             loadError)) : (h(Fragment, null,
+            deps.api.createTool ? h("div", { class: "panel", "data-testid": "tool-create" },
+                h("h2", null, "Yeni fiziksel takım kaydı (kesici örneği)"),
+                h("div", { class: "mut" }, "Her fiziksel kesici ayrı kodla kaydedilir. Aynı kod ikinci kez kaydedilmez. Bu işlem için takım ana kaydı yetkisi gerekir; yetkiniz yoksa sistem reddeder."),
+                (() => {
+                    const code = h("input", { placeholder: "Takım kodu (örn. T-0042)", "data-testid": "tc-code", maxlength: "60" });
+                    const type = h("input", { placeholder: "Takım tipi (örn. Parmak freze Ø10 4 ağız)", "data-testid": "tc-type", maxlength: "120" });
+                    const life = h("input", { type: "number", min: "1", step: "1", placeholder: "Nominal ömür (dk)", "data-testid": "tc-life" });
+                    const msg = h("div", { class: "mut", "data-testid": "tc-msg", role: "status" });
+                    const save = h("button", { type: "button", class: "primary", "data-testid": "tc-save", onClick: async () => {
+                        const c = code.value.trim(), ty = type.value.trim(), l = Number(life.value);
+                        if (!c || !ty || !(l > 0)) { msg.className = "banner warn"; msg.textContent = "Kod, tip ve nominal ömür (dk) zorunlu."; return; }
+                        try { await deps.api.createTool(c, ty, l); await renderToolroomScreen(container, deps, { kind: "info", text: `${c} kaydedildi.` }); }
+                        catch (err) { msg.className = "banner error"; msg.textContent = errorText(err); }
+                    } }, "Takımı kaydet");
+                    return h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, code, type, life, save, msg);
+                })()) : null,
             h("div", { class: "panel", "data-testid": "tools-table" },
                 h("h2", null, "Fiziksel tak\u0131m envanteri (dolap \u00B7 makine)"),
                 h("div", { "data-testid": "tools-tbody" },
