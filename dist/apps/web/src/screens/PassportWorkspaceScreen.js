@@ -1,6 +1,7 @@
 // KMI — Dijital pasaport çalışma alanı: ürün / makine / personel / müşteri kartlarının ortak, GERÇEK çalışma ekranı.
 // Fotoğraf/logo (yükle · değiştir · göster), belgeler (yükle · aç · indir · yeni sürüm · geçmiş), yapısal veri (düzenle · gerekçe · eski/yeni · kim/ne zaman), yetkiye göre kilitli bölümler.
 // ONE FACT → ONE SOURCE: değerler passport_values (sürümlü), dosyalar KMI-010 belge kaydı; kopya yok. Hassas bölümler (özlük, kimlik, ticari) sunucuda süzülür; kilitli olduğu açıkça söylenir.
+import { TOOL_LOC_TR } from '../../../../packages/domain/src/toolState.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { PASSPORT_DOC_TYPES } from '../passportCardsApi.js';
 import { errorText } from '../errorText.js';
@@ -186,7 +187,7 @@ export async function renderPassportWorkspaceScreen(container, api, state = {}) 
         try {
             const th = await api.toolHistory(id);
             const dt = (iso) => new Date(iso).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' });
-            const LOC = { CABINET: 'Takım dolabı', MOUNTED: 'Makinede', ISSUED: 'Zimmetli', SCRAP: 'Hurda' };
+            const LOC = TOOL_LOC_TR;
             histCard = card({ title: 'Takım hareket geçmişi', span: 12, testid: 'ppw-toolhist', chip: chip(`${th.movements.length} hareket`) }, E('div', { class: 'mut', 'data-testid': 'ppw-tool-now' }, `Kayıtlı konum: ${LOC[th.tool.location] ?? th.tool.location} · ömür: ${th.tool.lifeUsed ?? 0} / ${th.tool.lifeRated ?? '—'} dk — elle girilen kayıtlardır; LockCell / dolap bağlantısı yoktur.`), th.movements.length ? E('div', {}, ...th.movements.map((m) => E('div', { class: 'attr', 'data-testid': 'ppw-toolmove' }, E('span', { class: 'k' }, `${LOC[m.from ?? ''] ?? m.from ?? '—'} → ${LOC[m.to ?? ''] ?? m.to ?? '—'}`), E('span', { class: 'v' }, [m.machine ? `Makine ${m.machine}` : null, m.person, m.reason].filter(Boolean).join(' · ') || '—'), E('span', { class: 'mut' }, dt(m.at))))) : emptyState('Hareket kaydı yok', undefined, 'ppw-no-toolmoves'));
         }
         catch (e) {

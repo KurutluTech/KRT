@@ -5,6 +5,7 @@ import { errorText } from '../../errorText.js';
 import { machineStateOf, DATA_SOURCE_TR, HEADLINE_TR, STALE_TR, displayKey } from '../../../../../packages/domain/src/machineState.js';
 import { spindleForState } from '../../spindle.js';
 import { describeBlocker } from '../../woReadiness.js';
+import { toolWhere } from '../../../../../packages/domain/src/toolState.js';
 import { camRevText } from '../../../../../packages/domain/src/camRevision.js';
 const EVENT_TR = { CREATED: 'İş emri açıldı', MACHINE_ASSIGNED: 'Makine atandı', PLAN_CHANGED: 'Plan / atama değişti', START: 'START — üretim başladı', RESUME: 'Devam (HOLD kalktı)', CONTINUE_AFTER_FIRST_PIECE: 'İlk parça sonrası devam',
     HOLD: 'HOLD / duruş', FIRST_PIECE_REQUESTED: 'İlk parça kaliteye gönderildi', FIRST_PIECE_APPROVED: 'İlk parça onaylandı', FINISH: 'FINISH — üretim bitti', FINAL_RELEASE: 'Nihai onay', CANCELLED: 'İptal', PRODUCTION_DECLARED: 'Üretim beyanı', CORRECTION: 'Düzeltme (bağlantılı kayıt)', STATUS_CHANGE: 'Durum değişti',
@@ -178,7 +179,9 @@ export function workOrderTopics(ctx, w) {
         }),
         R('takim', 'Takım listesi ve revizyonu', 'wrench', 'Teknik', 'Hazırlık ve hareket', async () => {
             const ts = await opt(ctx.rpc('work_order_tool_status', { p_work_order_id: ctx.id }));
+            const tState = w.machine?.id ? (await opt(ctx.sel('tool_state_v', 'id,code,tool_type,location,machine_code,magazine_pot,personnel_name,cabinet_code', { machine_id: `eq.${w.machine.id}`, location: 'eq.MOUNTED' }, 'magazine_pot', 200))) ?? [] : [];
             return [table('Takım hazırlığı (work_order_tool_status)', ['Takım türü', 'Gereken', 'Hazır (makinede)', 'Durum'], (ts ?? []).map((t) => [t.toolType, nf(t.required), nf(t.mountedUsable), t.ready ? pill('Hazır', 'ok') : pill('Eksik', 'warn')]), 'Takım gereksinimi yok'),
+                table('Atanan makinedeki takımlar (Takımhane ile aynı kayıt)', ['Takım', 'Tip', 'Konum'], tState.map((t) => [link('TOOL', t.id, t.code), orNA(t.toolType), toolWhere(t).text]), w.machine ? 'Bu makinede takılı takım kaydı yok' : 'Makine atanmamış'),
                 table('Bu iş emrinde takım hareketleri', ['Zaman', 'Takım', 'Nereden', 'Nereye'], w.tools.map((t) => [dt(t.at), t.code, orNA(t.from), orNA(t.to)]), 'Takım hareketi yok')];
         }),
         R('sureler', 'Planlanan çevrim ve hazırlık süreleri', 'clock', 'Teknik', 'Rota hedefleri', async () => {

@@ -9,6 +9,7 @@ import { loadMaintenanceTests } from './approvalsInboxApi.js';
 import { buildInbox, rpcCall } from '../../../packages/domain/src/approvalsInbox.js';
 import { KINDS, canOpenPassport } from './passport/registry.js';
 import { camRevText } from '../../../packages/domain/src/camRevision.js';
+import { toolWhere } from '../../../packages/domain/src/toolState.js';
 const inList = (ids) => `in.(${ids.join(',')})`;
 const uniq = (a) => [...new Set(a.filter((x) => !!x))];
 const ts = (iso) => formatStamp(iso);
@@ -19,7 +20,6 @@ const MACHINE_STATUS_TR = { UP: ['Kullanıma hazır', 'ok'], DOWN: ['ARIZA / DOW
 const TICKET_TR = { OPEN: 'Açık', IN_PROGRESS: 'Müdahale sürüyor', TEST_PENDING: 'Test bekliyor', RETURNED_TO_SERVICE: 'Servise döndü', CLOSED: 'Kapandı' };
 const WO_TR = { PLANNED: 'Plana alındı', MACHINE_ASSIGNED: 'Makine atandı', PRODUCTION_DONE: 'Üretim bitti · onay bekliyor', IN_PROGRESS: 'Üretimde', FIRST_PIECE_PENDING: 'İlk parça bekliyor', FIRST_PIECE_APPROVED: 'İlk parça onaylı', COMPLETED: 'Tamamlandı', ON_HOLD: 'Bekletmede', CANCELLED: 'İptal' };
 const ACTIVE_WO = ['IN_PROGRESS', 'FIRST_PIECE_PENDING', 'FIRST_PIECE_APPROVED'];
-const LOC_TR = { CABINET: 'Takım dolabında', MOUNTED: 'Makinede takılı', ISSUED: 'Personele zimmetli', SCRAP: 'Hurda' };
 const NOT_FOUND = 'KAYIT_BULUNAMADI';
 function denied(e) {
     const x = e;
@@ -176,13 +176,17 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
                     kpis: [{ label: 'Sicil', value: p.employeeNo ?? '—' }, { label: 'Vardiya', value: p.shiftCode ?? 'BİLİNMİYOR' }, { label: 'Yetkinlik', value: String(skills.length) }, { label: 'Rozet', value: String(awards.length) }, { label: 'Roller', value: (p.roles ?? []).join(', ') || '—' }] };
             }
             case 'TOOL': {
-                const t = await one('tools', 'id,code,tool_type,location,machine_id,issued_to_personnel_id,life_minutes_used,life_minutes_rated,created_at', id);
+                const cols = 'id,code,tool_type,location,machine_id,issued_to_personnel_id,life_minutes_used,life_minutes_rated,created_at';
+                // r32: kanonik görünüm (makine kodu · pot · personel · dolap); görünüm yoksa tools tablosu
+                let t;
+                try { t = await one('tool_state_v', cols + ',machine_code,magazine_pot,personnel_name,cabinet_code', id); } catch { t = await one('tools', cols, id); }
                 const mv = await sel('tool_movements', 'moved_at', { tool_id: `eq.${id}` }, 'moved_at.desc', 1);
                 const mach = t.machineId ? (await sel('machines', 'id,code', { id: `eq.${t.machineId}` }, undefined, 1))[0] : undefined;
+                const tw = toolWhere({ ...t, machineCode: t.machineCode ?? mach?.code });
                 const pct = t.lifeMinutesRated ? Math.round(((t.lifeMinutesUsed ?? 0) / t.lifeMinutesRated) * 100) : null;
                 return { kind, id, title: t.code, subtitle: t.toolType, createdAt: t.createdAt, links: mach ? [{ kind: 'MACHINE', id: mach.id, label: mach.code }] : [],
-                    status: pill(LOC_TR[t.location] ?? t.location, t.location === 'MOUNTED' ? 'info' : t.location === 'SCRAP' ? 'bad' : ''),
-                    kpis: [{ label: 'Konum', value: LOC_TR[t.location] ?? t.location }, { label: 'Makine', value: mach?.code ?? '—' }, { label: 'Kullanılan ömür', value: pct === null ? 'BİLİNMİYOR (tanımlı ömür yok)' : `%${pct}` }, { label: 'Son hareket', value: ts(mv[0]?.movedAt) }] };
+                    status: pill(tw.label, tw.tone === 'ok' ? '' : tw.tone),
+                    kpis: [{ label: 'Konum', value: tw.text }, { label: 'Makine', value: mach?.code ?? '—' }, { label: 'Kullanılan ömür', value: pct === null ? 'BİLİNMİYOR (tanımlı ömür yok)' : `%${pct}` }, { label: 'Son hareket', value: ts(mv[0]?.movedAt) }] };
             }
             case 'MAINTENANCE_TICKET': {
                 const t = await one('maintenance_tickets', 'id,machine_id,kind,severity,status,reason,created_at,updated_at', id);

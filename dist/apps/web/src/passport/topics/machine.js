@@ -7,6 +7,7 @@ import { cncTopics } from './cncTopics.js';
 import { h } from '../../../../../packages/ui/src/h.js';
 import { renderMachineTypePanel, renderMachineInfoPanel, renderCatalogPanel } from '../../machineTypeUi.js';
 import { camRevText } from '../../../../../packages/domain/src/camRevision.js';
+import { toolWhere } from '../../../../../packages/domain/src/toolState.js';
 export const MACHINE_COLS = 'id,code,name,category,status,down_since,total_down_minutes,machine_class,updated_at';
 const ACTIVE = ['IN_PROGRESS', 'FIRST_PIECE_PENDING', 'FIRST_PIECE_APPROVED'];
 export function machineTopics(ctx, m) {
@@ -37,6 +38,11 @@ export function machineTopics(ctx, m) {
                 table('Önümüzdeki 7 gün planlı yük (machine_shift_load)', ['Gün', 'Vardiya', 'Planlı dk', 'Kapasite dk', 'Doluluk'], mine.map((x) => [day(x.plannedDate), x.plannedShiftCode, nf(x.plannedMinutes), nf(x.capacityMinutes), x.capacityMinutes > 0 ? pctOf(x.plannedMinutes / x.capacityMinutes) ?? NA : NA]), load === null ? 'Yük okunamadı' : 'Planlı yük yok')];
         }, {}),
         A('kontrol', 'Kontrol ünitesi, eksenler, strok', 'chip', 'Kimlik', 'Kontrol, eksen, strok değerleri', ['CONTROLLER', 'AXES', 'TRAVEL_X', 'TRAVEL_Y', 'TRAVEL_Z', 'SPINDLE_RPM_MAX', 'SPINDLE_POWER_KW', 'TOOL_CAPACITY']),
+        R('takimlar', 'Makinedeki takımlar (kanonik durum)', 'wrench', 'Kimlik', 'Takımhane ile aynı kayıt', async () => {
+            const rows = await opt(ctx.sel('tool_state_v', 'id,code,tool_type,location,machine_code,magazine_pot,life_minutes_used,life_minutes_rated', { machine_id: `eq.${m.id}`, location: 'eq.MOUNTED' }, 'magazine_pot', 200));
+            return [table('Bu makinede takılı takımlar', ['Takım', 'Tip', 'Pot', 'Konum', 'Ömür'], (rows ?? []).map((t) => [link('TOOL', t.id, t.code), orNA(t.toolType), t.magazinePot ? String(t.magazinePot) : 'girilmedi', toolWhere({ ...t, machineCode: m.code }).text, t.lifeMinutesRated ? `${nf(t.lifeMinutesUsed ?? 0)} / ${nf(t.lifeMinutesRated)} dk` : 'ömür tanımsız']), 'Bu makinede takılı takım kaydı yok'),
+                note('Kaynak', 'Konum, pot ve personel/dolap bilgisi Takımhane ekranıyla aynı kayıttan (tool_state_v) okunur; burada ikinci bir kayıt tutulmaz.')];
+        }),
         A('ekipman', 'Takılı ekipman: bölücü, prob', 'layers', 'Kimlik', 'Bölücü / prob / aksesuar', ['DIVIDER_TYPE', 'PROBE_TYPE', 'MOUNTED_EQUIPMENT_NOTE']),
         ...cncTopics(ctx, m),
         R('aktif-is', 'Aktif iş ve iş emri kuyruğu', 'factory', 'Operasyon', 'Aktif ve bekleyen iş emirleri', async () => {

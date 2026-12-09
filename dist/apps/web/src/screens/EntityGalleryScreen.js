@@ -1,6 +1,7 @@
 // KMI-CARD-COMPLETION-001 — card gallery for registered entities (machines, personnel, products, customers).
 // DEFAULT view of the screen is the card grid; every card is one link to the passport / workspace. A state filter only narrows the view — the
 // full count and "all" are always one click away, and a machine is NEVER dropped because of its status (BAKIMDA, ARIZA, BEKLETME…).
+import { TOOL_LOC_TR } from '../../../../packages/domain/src/toolState.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { machineStateOf, HEADLINE_TR, MACHINE_CLASS_TR } from '../../../../packages/domain/src/machineState.js';
 import { ENTITY_CARD_CSS, dateTr, entityCard, initialsOf, photoSlot } from '../cardKit.js';
@@ -153,7 +154,7 @@ export async function renderEntityGalleryScreen(container, deps, opts) {
         else if (kind === 'TOOL') {
             const ph = photoSlot(initialsOf(f.code ?? f.title), 'square');
             slot = ph;
-            const LOC = { CABINET: 'Takım dolabı', MOUNTED: 'Makinede', ISSUED: 'Zimmetli', SCRAP: 'Hurda' };
+            const LOC = TOOL_LOC_TR;
             const used = Number(x.life_used ?? 0), rated = Number(x.life_rated ?? 0);
             const worn = rated > 0 && used >= rated * 0.9;
             stateKey = f.state;
@@ -182,7 +183,7 @@ export async function renderEntityGalleryScreen(container, deps, opts) {
         return r;
     });
     const CAL_TR = { NO_CERT: 'Sertifika yok', NO_DATE: 'Tarih yok', EXPIRED: 'Süresi geçmiş', SOON: '30 gün içinde', VALID: 'Geçerli' };
-    const LOCT = { CABINET: 'Takım dolabı', MOUNTED: 'Makinede', ISSUED: 'Zimmetli', SCRAP: 'Hurda' };
+    const LOCT = TOOL_LOC_TR;
     const STATE_LABEL = (k) => (kind === 'MEASUREMENT' ? CAL_TR[k] ?? k : kind === 'TOOL' ? LOCT[k] ?? k : kind === 'MACHINE' ? HEADLINE_TR[k] ?? k : kind === 'PRODUCT' ? REV_TR[k] ?? k : k === 'ACTIVE' ? 'Aktif' : k === 'PASSIVE' ? 'Pasif' : k);
     const counts = new Map();
     if (cat) {

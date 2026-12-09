@@ -8,6 +8,7 @@ import { DS_CSS } from '../ds.js';
 import { KX_CSS, card, chip as kchip, emptyState } from '../kx.js';
 import { drawToolistWork } from './toolistWorkPanel.js';
 import { toolStockUsage } from '../../../../packages/domain/src/toolStock.js';
+import { toolWhere, TOOL_LOC_TR } from '../../../../packages/domain/src/toolState.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
@@ -26,6 +27,7 @@ export async function renderToolroomScreen(container, deps, banner) {
     try { if (deps.api.personnel) people = (await deps.api.personnel()).filter((p) => p.active !== false); } catch { /* personel listesi yüklenemezse "Personele Ver" gizlenir */ }
     const machineOf = (id) => machines.find((m) => m.id === id);
     const personOf = (id) => people.find((p) => p.id === id);
+    tools = tools.map((t) => ({ ...t, machineCode: t.machineCode ?? machineOf(t.machineId)?.code, personnelName: t.personnelName ?? personOf(t.issuedToPersonnelId)?.name }));
     let events = [];
     let eventsError = null;
     if (deps.api.operatorEvents) {
@@ -47,34 +49,39 @@ export async function renderToolroomScreen(container, deps, banner) {
         }
     }
     const KIND_TR = { CHANGE: 'Değişim', BREAK: 'Kırıldı', WORN: 'Aşındı' };
-    async function handleMount(toolId, machineId, pot) {
+    const mv = (tool, to, o) => (deps.api.move ? deps.api.move(tool, to, o) : null);
+    async function handleMount(tool, machineId, pot) {
         let mounted = false;
+        const toolId = tool.id;
         try {
             const mid = machineId || deps.mountTargetMachineId;
             if (!mid)
                 throw new Error('Makine seçilmedi: önce "Makine seçin" listesinden makineyi seçin.');
-            await deps.api.mount(toolId, mid);
-            mounted = true;
-            if (pot) await deps.api.setPot(toolId, Number(pot));
+            if (deps.api.move) { await mv(tool, 'MOUNTED', { machineId: mid, pot: pot ? Number(pot) : null }); }
+            else {
+                await deps.api.mount(toolId, mid);
+                mounted = true;
+                if (pot) await deps.api.setPot(toolId, Number(pot));
+            }
             await renderToolroomScreen(container, deps, { kind: 'info', text: pot ? `Takım makineye bağlandı (pot ${pot}).` : 'Takım makineye bağlandı.' });
         }
         catch (err) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: (mounted ? 'Takım makineye bağlandı, ancak pot kaydedilemedi: ' : '') + errorText(err) });
         }
     }
-    async function handleIssue(toolId, personnelId) {
+    async function handleIssue(tool, personnelId) {
         try {
             if (!personnelId) throw new Error('Personel seçilmedi: önce "Personel seçin" listesinden seçin.');
-            await deps.api.issue(toolId, personnelId);
+            if (deps.api.move) await mv(tool, 'ISSUED', { personnelId }); else await deps.api.issue(tool.id, personnelId);
             await renderToolroomScreen(container, deps, { kind: 'info', text: `Takım ${personOf(personnelId)?.name ?? 'personele'} verildi.` });
         }
         catch (err) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
         }
     }
-    async function handleReturn(toolId) {
+    async function handleReturn(tool, personnelId, cabinetCode) {
         try {
-            await deps.api.returnTool(toolId);
+            if (deps.api.move) await mv(tool, 'CABINET', { personnelId: personnelId || null, cabinetCode: cabinetCode || null, reason: personnelId && personnelId !== tool.issuedToPersonnelId ? 'Başka personel iade etti' : null }); else await deps.api.returnTool(tool.id);
             await renderToolroomScreen(container, deps, { kind: 'info', text: 'Takım dolaba iade alındı.' });
         }
         catch (err) {
@@ -90,26 +97,25 @@ export async function renderToolroomScreen(container, deps, banner) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
         }
     }
-    async function handleUnmount(toolId) {
+    async function handleUnmount(tool, cabinetCode) {
         try {
-            await deps.api.unmount(toolId);
+            if (deps.api.move) await mv(tool, 'CABINET', { cabinetCode: cabinetCode || null }); else await deps.api.unmount(tool.id);
             await renderToolroomScreen(container, deps, { kind: 'info', text: 'Takım makineden çıkarıldı.' });
         }
         catch (err) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
         }
     }
-    async function handleScrap(toolId) {
+    async function handleScrap(tool) {
         try {
-            await deps.api.scrap(toolId, 'Elle hurdaya ayrıldı');
+            if (deps.api.move) await mv(tool, 'SCRAP', { reason: 'Elle hurdaya ayrıldı' }); else await deps.api.scrap(tool.id, 'Elle hurdaya ayrıldı');
             await renderToolroomScreen(container, deps, { kind: 'info', text: 'Takım hurdaya ayrıldı.' });
         }
         catch (err) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
         }
     }
-    const LOC_TR = { CABINET: ['Dolapta', 'ok'], MOUNTED: ['Makinede', 'info'], ISSUED: ['Personelde', 'warn'], SCRAP: ['Hurda', 'bad'] };
-    const wearOf = (t) => computeToolWearPercent(t.lifeMinutesUsed, t.lifeMinutesRated);
+        const wearOf = (t) => computeToolWearPercent(t.lifeMinutesUsed, t.lifeMinutesRated);
     const wearKind = (w) => (w >= 90 ? 'bad' : w >= 70 ? 'warn' : 'ok');
     const cab = tools.filter((t) => t.location === 'CABINET').length;
     const mnt = tools.filter((t) => t.location === 'MOUNTED').length;
@@ -199,38 +205,35 @@ export async function renderToolroomScreen(container, deps, banner) {
                 h("div", { "data-testid": "tools-tbody" },
                     tools.length === 0 ? h("div", { class: "empty" }, "Kay\u0131tl\u0131 fiziksel tak\u0131m yok. \u00DCr\u00FCn tak\u0131m listesindeki tan\u0131mlar yukar\u0131dad\u0131r; fiziksel tak\u0131m sto\u011Fu ayr\u0131 tutulur.") : null,
                     tools.map((t) => {
-                        const loc = LOC_TR[t.location] ?? [t.location, ''];
+                        const tw = toolWhere(t); const loc = [tw.label, tw.tone];
                         const w = wearOf(t);
                         return (h("div", { class: "item trow", "data-testid": "tool-row", "data-tool-id": t.id },
                             h("div", null,
                                 h("b", { "data-testid": "tool-code" }, t.code),
                                 h("div", { style: "margin-top:6px" },
                                     h("span", { class: `pill ${loc[1]}`, "data-testid": "tool-location", "data-code": t.location }, loc[0]),
-                                    t.location === 'MOUNTED' ? h("span", { class: "mut", "data-testid": "tool-where" }, ` ${machineOf(t.machineId)?.code ?? 'makine?'}${t.magazinePot ? ` · pot ${t.magazinePot}` : ' · pot girilmedi'}`) : null,
-                                    t.location === 'ISSUED' ? h("span", { class: "mut", "data-testid": "tool-where" }, ` ${personOf(t.issuedToPersonnelId)?.name ?? 'personel?'}`) : null)),
-                            h("div", null,
-                                h("div", { class: "mut" },
-                                    "A\u015F\u0131nma: ",
-                                    h("b", { "data-testid": "tool-wear-percent", "data-code": String(w) }, `%${w}`)),
-                                h("div", { class: "bar", style: "margin-top:6px" },
-                                    h("i", { style: `width:${Math.min(100, Math.max(0, Number(w) || 0))}%;background:${w >= 90 ? '#dc2626' : w >= 70 ? '#d97706' : '#22c55e'}` }))),
+                                    h("span", { class: "mut", "data-testid": "tool-where" }, ` ${tw.where}`))),
                             h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
                                 t.location === 'CABINET' ? (() => {
                                     const ms = h("select", { "data-testid": "mount-machine", "aria-label": "Makine seçin" }, h("option", { value: "" }, "Makine seçin"), ...machines.map((m) => h("option", { value: m.id }, m.code)));
                                     const pt = h("input", { type: "number", min: "1", max: "999", step: "1", placeholder: "Pot (isteğe bağlı)", "data-testid": "mount-pot", style: "width:130px" });
-                                    return h(Fragment, null, ms, pt, tb('primary', 'mount-btn', t.id, 'Makineye Bağla', () => handleMount(t.id, ms.value, pt.value.trim())));
+                                    return h(Fragment, null, ms, pt, tb('primary', 'mount-btn', t.id, 'Makineye Bağla', () => handleMount(t, ms.value, pt.value.trim())));
                                 })() : null,
-                                t.location === 'CABINET' && people.length && deps.api.issue ? (() => {
+                                t.location === 'CABINET' && people.length && (deps.api.issue || deps.api.move) ? (() => {
                                     const ps = h("select", { "data-testid": "issue-person", "aria-label": "Personel seçin" }, h("option", { value: "" }, "Personel seçin"), ...people.map((p) => h("option", { value: p.id }, p.name)));
-                                    return h(Fragment, null, ps, tb('', 'issue-btn', t.id, 'Personele Ver', () => handleIssue(t.id, ps.value)));
+                                    return h(Fragment, null, ps, tb('', 'issue-btn', t.id, 'Personele Ver', () => handleIssue(t, ps.value)));
                                 })() : null,
-                                t.location === 'ISSUED' ? tb('primary', 'return-btn', t.id, 'Dolaba İade Al', () => handleReturn(t.id)) : null,
+                                t.location === 'ISSUED' ? (() => {
+                                    const rp = h("select", { "data-testid": "return-person", "aria-label": "İade eden" }, h("option", { value: "" }, `İade eden: ${tw.where}`), ...people.filter((p) => p.id !== t.issuedToPersonnelId).map((p) => h("option", { value: p.id }, `Başkası: ${p.name}`)));
+                                    const cb = h("input", { placeholder: "Dolap kodu (isteğe bağlı)", maxlength: "40", "data-testid": "return-cabinet", style: "width:150px" });
+                                    return h(Fragment, null, rp, cb, tb('primary', 'return-btn', t.id, 'Dolaba İade Al', () => handleReturn(t, rp.value, cb.value.trim())));
+                                })() : null,
                                 t.location === 'MOUNTED' && deps.api.setPot ? (() => {
                                     const pt = h("input", { type: "number", min: "1", max: "999", step: "1", placeholder: "Pot", value: t.magazinePot ? String(t.magazinePot) : "", "data-testid": "pot-input", style: "width:90px" });
                                     return h(Fragment, null, pt, tb('', 'pot-btn', t.id, 'Pot Kaydet', () => handlePot(t.id, pt.value.trim())));
                                 })() : null,
-                                t.location === 'MOUNTED' ? tb('warnb', 'unmount-btn', t.id, 'Makineden Çıkar', () => handleUnmount(t.id)) : null,
-                                t.location !== 'SCRAP' ? tb('danger', 'scrap-btn', t.id, 'Hurdaya Ayır', () => handleScrap(t.id)) : null)));
+                                t.location === 'MOUNTED' ? tb('warnb', 'unmount-btn', t.id, 'Makineden Çıkar', () => handleUnmount(t, '')) : null,
+                                t.location !== 'SCRAP' ? tb('danger', 'scrap-btn', t.id, 'Hurdaya Ayır', () => handleScrap(t)) : null)));
                     }))))),
         deps.api.operatorEvents ? (h("div", { class: "panel", "data-testid": "operator-events" },
             h("h2", null, "Operat\u00F6r tak\u0131m bildirimleri (son 7 g\u00FCn)"),

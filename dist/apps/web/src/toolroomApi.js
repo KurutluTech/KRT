@@ -4,9 +4,24 @@ export function createToolroomApi(client, session) {
         operatorEvents: () => client.rpc('toolroom_operator_tool_events', { p_days: 7 }, session),
         async listTools() {
             const base = 'id,code,tool_type,location,machine_id,issued_to_personnel_id,life_minutes_used,life_minutes_rated';
-            // r31: magazin pot sütunu (m_r31_01) henüz yoksa eski sütunlarla okunur — ekran bozulmaz
+            // r32: kanonik görünüm tool_state_v (m_r32_01) → makine kodu, pot, personel adı, dolap kodu tek yerden. Yoksa r31 sütunları, o da yoksa temel sütunlar.
+            try { return await client.select('tool_state_v', { columns: base + ',machine_code,magazine_pot,personnel_name,cabinet_code,last_moved_at', order: 'code.asc' }, session); }
+            catch { /* görünüm yok */ }
             try { return await client.select('tools', { columns: base + ',magazine_pot', order: 'code.asc' }, session); }
             catch { return client.select('tools', { columns: base, order: 'code.asc' }, session); }
+        },
+        // r32: TEK giriş. Beklenen konum + hareket + pot/dolap aynı işlemde; bayat ekran STALE_STATE ile reddedilir. m_r32_01 yoksa eski yola düşer.
+        async move(tool, to, o = {}) {
+            const rid = o.requestId ?? (globalThis.crypto?.randomUUID?.() ?? `r-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+            try {
+                return await client.rpc('tool_move', { p_tool_id: tool.id, p_expected_location: tool.location, p_to_location: to, p_machine_id: o.machineId ?? null, p_personnel_id: o.personnelId ?? null, p_work_order_id: o.workOrderId ?? null, p_client_request_id: rid, p_reason: o.reason ?? null, p_pot: o.pot ?? null, p_cabinet_code: o.cabinetCode ?? null }, session);
+            }
+            catch (e) {
+                if (!/tool_move|PGRST202|Could not find the function/i.test(String(e?.message ?? e))) throw e;
+                const r = await client.rpc('transition_tool_location', { p_tool_id: tool.id, p_to_location: to, p_machine_id: o.machineId ?? null, p_personnel_id: o.personnelId ?? null, p_work_order_id: o.workOrderId ?? null, p_client_request_id: rid, p_reason: o.reason ?? null }, session);
+                if (o.pot) await client.rpc('set_tool_pot', { p_tool_id: tool.id, p_pot: o.pot }, session);
+                return r;
+            }
         },
         machines: () => client.select('machines', { columns: 'id,code,name', order: 'code.asc', limit: 300 }, session),
         personnel: () => client.select('personnel', { columns: 'id,name,active', order: 'name.asc', limit: 500 }, session),
