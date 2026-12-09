@@ -7,6 +7,7 @@ import { errorText as sharedErrorText } from '../errorText.js';
 import { DS_CSS } from '../ds.js';
 import { KX_CSS, card, chip as kchip, emptyState } from '../kx.js';
 import { drawToolistWork } from './toolistWorkPanel.js';
+import { toolStockUsage } from '../../../../packages/domain/src/toolStock.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
@@ -19,6 +20,12 @@ export async function renderToolroomScreen(container, deps, banner) {
     catch (err) {
         loadError = errorText(err);
     }
+    let machines = [];
+    let people = [];
+    try { if (deps.api.machines) machines = await deps.api.machines(); } catch { /* makine listesi yoksa eski sabit hedef kullanılır */ }
+    try { if (deps.api.personnel) people = (await deps.api.personnel()).filter((p) => p.active !== false); } catch { /* personel listesi yüklenemezse "Personele Ver" gizlenir */ }
+    const machineOf = (id) => machines.find((m) => m.id === id);
+    const personOf = (id) => people.find((p) => p.id === id);
     let events = [];
     let eventsError = null;
     if (deps.api.operatorEvents) {
@@ -40,12 +47,44 @@ export async function renderToolroomScreen(container, deps, banner) {
         }
     }
     const KIND_TR = { CHANGE: 'Değişim', BREAK: 'Kırıldı', WORN: 'Aşındı' };
-    async function handleMount(toolId) {
+    async function handleMount(toolId, machineId, pot) {
+        let mounted = false;
         try {
-            if (!deps.mountTargetMachineId)
-                throw new Error('NO_MOUNT_TARGET_MACHINE_CONFIGURED');
-            await deps.api.mount(toolId, deps.mountTargetMachineId);
-            await renderToolroomScreen(container, deps, { kind: 'info', text: 'Takım makineye bağlandı.' });
+            const mid = machineId || deps.mountTargetMachineId;
+            if (!mid)
+                throw new Error('Makine seçilmedi: önce "Makine seçin" listesinden makineyi seçin.');
+            await deps.api.mount(toolId, mid);
+            mounted = true;
+            if (pot) await deps.api.setPot(toolId, Number(pot));
+            await renderToolroomScreen(container, deps, { kind: 'info', text: pot ? `Takım makineye bağlandı (pot ${pot}).` : 'Takım makineye bağlandı.' });
+        }
+        catch (err) {
+            await renderToolroomScreen(container, deps, { kind: 'error', text: (mounted ? 'Takım makineye bağlandı, ancak pot kaydedilemedi: ' : '') + errorText(err) });
+        }
+    }
+    async function handleIssue(toolId, personnelId) {
+        try {
+            if (!personnelId) throw new Error('Personel seçilmedi: önce "Personel seçin" listesinden seçin.');
+            await deps.api.issue(toolId, personnelId);
+            await renderToolroomScreen(container, deps, { kind: 'info', text: `Takım ${personOf(personnelId)?.name ?? 'personele'} verildi.` });
+        }
+        catch (err) {
+            await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
+        }
+    }
+    async function handleReturn(toolId) {
+        try {
+            await deps.api.returnTool(toolId);
+            await renderToolroomScreen(container, deps, { kind: 'info', text: 'Takım dolaba iade alındı.' });
+        }
+        catch (err) {
+            await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
+        }
+    }
+    async function handlePot(toolId, pot) {
+        try {
+            await deps.api.setPot(toolId, pot === '' ? null : Number(pot));
+            await renderToolroomScreen(container, deps, { kind: 'info', text: pot === '' ? 'Pot bilgisi temizlendi.' : `Pot ${pot} kaydedildi.` });
         }
         catch (err) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
@@ -69,7 +108,7 @@ export async function renderToolroomScreen(container, deps, banner) {
             await renderToolroomScreen(container, deps, { kind: 'error', text: errorText(err) });
         }
     }
-    const LOC_TR = { CABINET: ['Dolapta', 'ok'], MOUNTED: ['Makinede', 'info'], SCRAP: ['Hurda', 'bad'] };
+    const LOC_TR = { CABINET: ['Dolapta', 'ok'], MOUNTED: ['Makinede', 'info'], ISSUED: ['Personelde', 'warn'], SCRAP: ['Hurda', 'bad'] };
     const wearOf = (t) => computeToolWearPercent(t.lifeMinutesUsed, t.lifeMinutesRated);
     const wearKind = (w) => (w >= 90 ? 'bad' : w >= 70 ? 'warn' : 'ok');
     const cab = tools.filter((t) => t.location === 'CABINET').length;
@@ -150,6 +189,11 @@ export async function renderToolroomScreen(container, deps, banner) {
                     } }, "Takımı kaydet");
                     return h("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, code, type, life, save, msg);
                 })()) : null,
+            tools.length ? h("div", { class: "panel", "data-testid": "tool-stock" },
+                h("h2", null, "Stok ve kullanım özeti (takım tipine göre)"),
+                h("div", { class: "mut" }, "STOK = kaç adet nerede; KULLANIM = ömürden harcanan dakika. İkisi ayrı hesaplanır. Ömrü tanımsız takımın kalan süresi hesaplanmaz."),
+                toolStockUsage(tools).map((r) => h("div", { class: "item", "data-testid": "stock-row", "data-type": r.toolType },
+                    h("b", null, r.toolType), ` — stokta ${r.inStock} (dolapta ${r.cabinet} · makinede ${r.mounted} · personelde ${r.issued})${r.scrap ? ` · hurda ${r.scrap}` : ''} · kullanım ${Math.round(r.usedMin)} / ${Math.round(r.ratedMin)} dk${r.ratedMin ? ` (kalan ${Math.round(r.remainingMin)})` : ''}${r.exhausted ? ` · ömrü dolan ${r.exhausted}` : ''}${r.undefinedLife ? ` · ömrü tanımsız ${r.undefinedLife}` : ''}`))) : null,
             h("div", { class: "panel", "data-testid": "tools-table" },
                 h("h2", null, "Fiziksel tak\u0131m envanteri (dolap \u00B7 makine)"),
                 h("div", { "data-testid": "tools-tbody" },
@@ -161,7 +205,9 @@ export async function renderToolroomScreen(container, deps, banner) {
                             h("div", null,
                                 h("b", { "data-testid": "tool-code" }, t.code),
                                 h("div", { style: "margin-top:6px" },
-                                    h("span", { class: `pill ${loc[1]}`, "data-testid": "tool-location", "data-code": t.location }, loc[0]))),
+                                    h("span", { class: `pill ${loc[1]}`, "data-testid": "tool-location", "data-code": t.location }, loc[0]),
+                                    t.location === 'MOUNTED' ? h("span", { class: "mut", "data-testid": "tool-where" }, ` ${machineOf(t.machineId)?.code ?? 'makine?'}${t.magazinePot ? ` · pot ${t.magazinePot}` : ' · pot girilmedi'}`) : null,
+                                    t.location === 'ISSUED' ? h("span", { class: "mut", "data-testid": "tool-where" }, ` ${personOf(t.issuedToPersonnelId)?.name ?? 'personel?'}`) : null)),
                             h("div", null,
                                 h("div", { class: "mut" },
                                     "A\u015F\u0131nma: ",
@@ -169,7 +215,20 @@ export async function renderToolroomScreen(container, deps, banner) {
                                 h("div", { class: "bar", style: "margin-top:6px" },
                                     h("i", { style: `width:${Math.min(100, Math.max(0, Number(w) || 0))}%;background:${w >= 90 ? '#dc2626' : w >= 70 ? '#d97706' : '#22c55e'}` }))),
                             h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-                                t.location === 'CABINET' ? tb('primary', 'mount-btn', t.id, 'Makineye Bağla', () => handleMount(t.id)) : null,
+                                t.location === 'CABINET' ? (() => {
+                                    const ms = h("select", { "data-testid": "mount-machine", "aria-label": "Makine seçin" }, h("option", { value: "" }, "Makine seçin"), ...machines.map((m) => h("option", { value: m.id }, m.code)));
+                                    const pt = h("input", { type: "number", min: "1", max: "999", step: "1", placeholder: "Pot (isteğe bağlı)", "data-testid": "mount-pot", style: "width:130px" });
+                                    return h(Fragment, null, ms, pt, tb('primary', 'mount-btn', t.id, 'Makineye Bağla', () => handleMount(t.id, ms.value, pt.value.trim())));
+                                })() : null,
+                                t.location === 'CABINET' && people.length && deps.api.issue ? (() => {
+                                    const ps = h("select", { "data-testid": "issue-person", "aria-label": "Personel seçin" }, h("option", { value: "" }, "Personel seçin"), ...people.map((p) => h("option", { value: p.id }, p.name)));
+                                    return h(Fragment, null, ps, tb('', 'issue-btn', t.id, 'Personele Ver', () => handleIssue(t.id, ps.value)));
+                                })() : null,
+                                t.location === 'ISSUED' ? tb('primary', 'return-btn', t.id, 'Dolaba İade Al', () => handleReturn(t.id)) : null,
+                                t.location === 'MOUNTED' && deps.api.setPot ? (() => {
+                                    const pt = h("input", { type: "number", min: "1", max: "999", step: "1", placeholder: "Pot", value: t.magazinePot ? String(t.magazinePot) : "", "data-testid": "pot-input", style: "width:90px" });
+                                    return h(Fragment, null, pt, tb('', 'pot-btn', t.id, 'Pot Kaydet', () => handlePot(t.id, pt.value.trim())));
+                                })() : null,
                                 t.location === 'MOUNTED' ? tb('warnb', 'unmount-btn', t.id, 'Makineden Çıkar', () => handleUnmount(t.id)) : null,
                                 t.location !== 'SCRAP' ? tb('danger', 'scrap-btn', t.id, 'Hurdaya Ayır', () => handleScrap(t.id)) : null)));
                     }))))),
