@@ -31,6 +31,7 @@ export const ICON_PATHS = {
     'chevrons-left': 'M12 6l-6 6 6 6M19 6l-6 6 6 6',
     'chevrons-right': 'M5 6l6 6-6 6M12 6l6 6-6 6',
     logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
+    camera: 'M3.5 8.500h11a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 2 16v-6a1.500 1.500 0 0 1 1.500-1.500zM16 11.500l5-2.800v7.600l-5-2.800M7 6.500h3',
     // CNC / shop-floor glyphs: spindle with end mill, machine with door + spindle, gauge, order clipboard
     spindle: 'M9 3h6v4H9zM10.5 7v3h3V7M12 10v8.5M10.2 12.5l3.6 1.2M10.2 15.5l3.6 1.2M12 21l-1.2-2.5h2.4z',
     gauge: 'M4.5 17a8.5 8.5 0 1 1 15 0M12 17l4-5M6.5 17h1.5M16 17h1.5M12 8.5V10M4 20.5h16',
@@ -48,6 +49,7 @@ export const NAV_TREE = [
             { path: '/', label: 'Ana Sayfa', icon: 'home' },
             { path: '/komuta', label: 'Performance Center', icon: 'grid' },
             { path: '/canli', label: 'KMI LIVE', icon: 'factory' },
+            { path: '/kameralar', label: 'Kameralar', icon: 'camera' },
             { path: '/oee', label: 'Eğilim · OEE', icon: 'chart' },
             { path: '/yonetim', label: 'Kararlar (Yönetim Zekâsı)', icon: 'chart' },
             { path: '/onaylar', label: 'Onaylarım', icon: 'shield' },

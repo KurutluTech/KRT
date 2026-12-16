@@ -3,6 +3,8 @@ import { h } from '../../../../../packages/ui/src/h.js';
 import { NA, dt, day, nf, link, pill, orNA, inList, kv, table, note, tabTopic, linkTopic, opt, pilotIdSet, MACHINE_TR, WO_TR, TASK_TR, floorTasks, canManageTasks } from './common.js';
 import { ymNow } from './util.js';
 import { pilotText } from '../../pilotMark.js';
+import { renderCameraAccessPanel } from '../../camera/cameraAccessPanel.js';
+import { createCameraApiFromRpc } from '../../camera/cameraApi.js';
 export const PERSON_COLS = 'id,name,roles,department,active,shift_code,auth_user_id,created_at,updated_at';   // m0191: employee_no/skills tablodan okunmaz
 /** Özel alanlar (sicil, yetkinlik dizisi) yalnız yetkili RPC ile gelir; reddedilirse alanlar boş kalır (ekran bozulmaz). */
 export async function mergePrivate(io, p) {
@@ -62,6 +64,9 @@ export function personnelTopics(ctx, p) {
                     table('Çoklu makine yetkisi', ['En çok eşzamanlı makine', 'Veriliş', 'Durum', 'Gerekçe'], (multi ?? []).map((m) => [m.maxConcurrentMachines, dt(m.grantedAt), m.revokedAt ? pill('İptal', 'bad') : pill('Geçerli', 'ok'), orNA(m.reason)]), 'Çoklu makine yetkisi yok (varsayılan: tek makine)'),
                     ...(grants ? [table('Modül yetkileri', ['Modül', 'Eylem', 'Kapsam', 'Veriliş', 'Durum'], grants.map((g) => [g.module, g.verb, orNA(g.recordScope), dt(g.grantedAt), g.revokedAt ? pill('İptal', 'bad') : pill('Geçerli', 'ok')]), 'Modül yetkisi kaydı yok')] : [])];
             }) },
+        // ---- Kamera erişimi (r26): yönetici bir kişiye tek/birkaç kamera, kategori ya da tüm kameraları buradan verir; karar sunucudadır
+        { ...T('kamera-erisimi', 'Kamera erişimi', 'shield', 'Yetki', { visible: priv, summary: 'Kamera izleme, PTZ, kroki ve kamera yetkileri' }),
+            render: (host) => { void renderCameraAccessPanel(host, { api: createCameraApiFromRpc((fn, args) => ctx.rpc(fn, args), () => ctx.token?.() ?? ''), personnelId: p.id, personnelName: p.name }); } },
         { ...T('yetki-gecmis', 'Yetki atama ve değişiklik geçmişi', 'layers', 'Yetki', { visible: priv, summary: 'Kim, ne zaman, neden' }),
             render: (host) => renderS(ctx, host, async () => {
                 const rows = await ctx.sel('audit_log', 'at,action,reason,entity_type,actor_user_id', { entity_id: `eq.${p.id}`, entity_type: 'in.(PERSONNEL,OPERATOR_CLEARANCE,PERMISSION_GRANT,MULTI_MACHINE_AUTH)' }, 'at.desc', 100);

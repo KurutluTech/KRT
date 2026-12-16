@@ -200,6 +200,10 @@ import { createHeader, pickShortcuts } from './header.js';
 import { renderCockpit } from './homeCockpit.js';
 import { OBJECT_CARD_CSS } from './objectCard.js';
 import { renderHomeShow, showsFleet, HOME_SHOW_CSS } from './homeShow.js';
+import { renderCameraCenterScreen } from './camera/CameraCenterScreen.js';
+import { createCameraApi } from './camera/cameraApi.js';
+import { normalizeMyAccess, parseCameraParam } from './camera/cameraModel.js';
+import { cameraHomeButton } from './camera/cameraHomeButton.js';
 import { createHomeLoader } from './homeLoader.js';
 import { createHomePrefsApi } from './homePrefsApi.js';
 import { withDataQuality } from './homeDataQuality.js';
@@ -508,6 +512,17 @@ export const ROUTES = [
     { path: '/personel-liste', label: 'Personel yönetimi', group: 'Yönetim', inMenu: false, render: (el, c, s) => renderPersonnelScreen(el, { api: createPersonnelApi(c, s) }) },
     { path: '/puantaj', label: 'Puantaj & Prim Havuzu', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderPuantajScreen(el, createPuantajApi(c, s)) },
     { path: '/zirvedekiler', label: 'Zirvedekiler', group: 'Yönetim', inMenu: true, render: (el, c, s, _q, a) => renderZirvedekilerScreen(el, { facts: createPuantajApi(c, s).facts, badges: createBadgesApi(c, s), view: a.roles.some((r) => r === 'ADMIN' || r === 'MANAGEMENT') || a.actions.includes('PUANTAJ_MANAGE') ? 'MANAGEMENT' : 'EMPLOYEE' }) },
+    {
+        // r26: KAMERA MERKEZİ. Ana sayfa butonu, sol menü, makine pasaportu ve NFC aynı ekrana açılır; yetkiyi her seferinde sunucu (camera_my_access / camera_list / bilet) belirler.
+        path: '/kameralar', label: 'Kameralar', group: 'Saha', inMenu: true,
+        render: async (el, c, s, q) => {
+            const api = createCameraApi(c, s, window.KMI_NEXT_CONFIG ?? {});
+            let acc;
+            try { acc = normalizeMyAccess(await api.myAccess()); } catch { acc = normalizeMyAccess(null); }
+            if (!(acc.enabled && acc.view)) { mount(el, h('div', { 'data-testid': 'cam-noaccess', style: 'padding:16px' }, h('p', {}, 'Kamera erişiminiz yok.'), h('a', { href: '#/', class: 'btn ghost' }, '‹ Ana sayfa'))); return; }
+            await renderCameraCenterScreen(el, { api, access: acc }, { cameraId: parseCameraParam(q), tv: q.get('tv') === '1' });
+        },
+    },
     { path: '/personel-yetki', label: 'Personel erişimi (hesap · vardiya · çoklu makine)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderPersonnelAccessScreen(el, createPersonnelAccessApi(c, s)) },
     { path: '/personel-aktarim', label: 'Personel aktarımı (eski KMI)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderPersonnelImportScreen(el, createPersonnelImportApi(c, s)) },
     { path: '/satinalma', label: 'Satınalma / Mal Kabul', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderPurchasingScreen(el, { api: createPurchasingApi(c, s) }) },
@@ -712,6 +727,10 @@ export async function startApp(root, opts = {}) {
                 merged = withServerDecisions(merged, await client.rpc('my_access_matrix', {}, session));
             }
             catch { /* visibility falls back to my_access */ }
+            try {
+                merged = { ...merged, camera: normalizeMyAccess(await client.rpc('camera_my_access', {}, session)) }; // r26: menü/ana sayfa butonu yalnız izleyebilene; sunucu her istekte yeniden karar verir
+            }
+            catch { /* kamera modülü kurulu değil ya da erişim yok: menüde/ana sayfada görünmez */ }
             accessCache = { token, value: merged, failed: false };
         }
         catch {
@@ -1079,7 +1098,8 @@ export async function startApp(root, opts = {}) {
                 const priHost = h('div', { 'data-testid': 'home-priority-host' });
                 let priReqs = null; // otomatik görev gereksinim ilerlemesi (STE): bir kez okunur, yoksa kart onsuz çalışır
                 void createTaskFloorApi(client, session).requirementOverview().then((rows) => { priReqs = new Map(rows.map((r) => [r.taskId ?? r.task_id, { done: Number(r.satisfied ?? 0), total: Number(r.total ?? 0) }])); if (last) draw(); }).catch(() => { });
-                host.replaceChildren(priHost, showHost, ...(catalog ? [catalog] : []));
+                const camBtn = cameraHomeButton(access);
+                host.replaceChildren(...(camBtn ? [camBtn] : []), priHost, showHost, ...(catalog ? [catalog] : []));
                 host.hidden = false;
                 let last = null;
                 let catLoaded = false;

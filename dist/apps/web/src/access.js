@@ -1,5 +1,7 @@
 export const NO_ACCESS = { linked: false, roles: [], actions: [], economics: false, owner: false };
 export const OPEN_RULES = {
+    // r26: Kamera Merkezi — menüde yalnız sunucunun camera_my_access'inin "izleyebilir" dediği kişiye görünür. Yalnız gezinme; her kamera ve bilet sunucuda yeniden kontrol edilir.
+    '/kameralar': { camera: true },
     '/ekonomi': { economics: true },
     '/maliyet': { economics: true },
     // D-007: the APPLICATION screen is separate from economic data. Seeing it grants nothing (the server decides); only ADMIN is offered it.
@@ -88,6 +90,8 @@ export function canOpen(path, a) {
         return true;
     if (r.economics && a.economics)
         return true;
+    if (r.camera)
+        return !!(a.camera?.enabled && a.camera?.view);
     if ((r.roles ?? []).some((x) => a.roles.includes(x)))
         return true;
     // ADMIN (Ender, Hakan) keeps full module access: a personal deny narrows the menu for everyone else, never for ADMIN.

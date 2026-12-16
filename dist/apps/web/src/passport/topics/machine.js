@@ -6,6 +6,7 @@ import { pilotText } from '../../pilotMark.js';
 import { cncTopics } from './cncTopics.js';
 import { h } from '../../../../../packages/ui/src/h.js';
 import { renderMachineTypePanel, renderMachineInfoPanel, renderCatalogPanel } from '../../machineTypeUi.js';
+import { renderMachineLivePanel } from '../../camera/machineLivePanel.js';
 import { camRevText } from '../../../../../packages/domain/src/camRevision.js';
 import { toolWhere } from '../../../../../packages/domain/src/toolState.js';
 export const MACHINE_COLS = 'id,code,name,category,status,down_since,total_down_minutes,machine_class,updated_at';
@@ -37,6 +38,7 @@ export function machineTopics(ctx, m) {
             return [kv('Sınıf', [['Makine sınıfı', orNA(m.machineClass)], ['Kategori', orNA(m.category)]]),
                 table('Önümüzdeki 7 gün planlı yük (machine_shift_load)', ['Gün', 'Vardiya', 'Planlı dk', 'Kapasite dk', 'Doluluk'], mine.map((x) => [day(x.plannedDate), x.plannedShiftCode, nf(x.plannedMinutes), nf(x.capacityMinutes), x.capacityMinutes > 0 ? pctOf(x.plannedMinutes / x.capacityMinutes) ?? NA : NA]), load === null ? 'Yük okunamadı' : 'Planlı yük yok')];
         }, {}),
+        { ...T('canli', 'Canlı seyret (kameralar)', 'cnc', 'Operasyon', { summary: 'Bu makineye bağlı kameralar' }), render: (host) => { void renderMachineLivePanel(host, { machine: m, rpc: (fn, args) => ctx.rpc(fn, args) }); } },
         A('kontrol', 'Kontrol ünitesi, eksenler, strok', 'chip', 'Kimlik', 'Kontrol, eksen, strok değerleri', ['CONTROLLER', 'AXES', 'TRAVEL_X', 'TRAVEL_Y', 'TRAVEL_Z', 'SPINDLE_RPM_MAX', 'SPINDLE_POWER_KW', 'TOOL_CAPACITY']),
         R('takimlar', 'Makinedeki takımlar (kanonik durum)', 'wrench', 'Kimlik', 'Takımhane ile aynı kayıt', async () => {
             const rows = await opt(ctx.sel('tool_state_v', 'id,code,tool_type,location,machine_code,magazine_pot,life_minutes_used,life_minutes_rated', { machine_id: `eq.${m.id}`, location: 'eq.MOUNTED' }, 'magazine_pot', 200));
