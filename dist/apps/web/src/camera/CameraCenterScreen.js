@@ -2,7 +2,7 @@
 // Ekran yalnız sunucunun verdiği kameraları çizer (camera_list); yetkisiz kameranın görüntü/bilet/bağlantı bilgisi buraya hiç gelmez.
 import { h } from '../../../../packages/ui/src/h.js';
 import { CAMERA_CSS } from './cameraCss.js';
-import { isNoLiveVideo, CATEGORIES, CATEGORY_TR, cameraDeepLink, GRID_SIZES, gridColumns, gridOptions, liveLimit, pageOf, tileMode, filterCameras } from './cameraModel.js';
+import { isNoLiveVideo, CATEGORIES, CATEGORY_TR, cameraDeepLink, GRID_SIZES, gridColumns, gridOptions, liveLimit, pageOf, tileMode, filterCameras, DEVRIYE_OPS, canShowDevriye } from './cameraModel.js';
 import { createLiveSession, createSnapshotSession, watchStall } from './liveSession.js';
 import { renderCameraSketch } from './cameraSketch.js';
 import { renderNfcPanel } from './nfcPanel.js';
@@ -115,6 +115,15 @@ export async function renderCameraCenterScreen(container, deps, opts = {}) {
         const ptz = h('div', { class: `cam-ptz${cam.canPtz && api.configured ? ' on' : ''}`, 'data-testid': 'cam-ptz' },
             ...[['↖', -1, 1], ['↑', 0, 1], ['↗', 1, 1], ['←', -1, 0]].map(([t, p, q]) => ptzBtn(t, p, q)), h('button', { type: 'button', class: 'dur', 'data-testid': 'cam-ptz-stop', onClick: () => ptzStop() }, 'DUR'), ...[['→', 1, 0], ['↙', -1, -1], ['↓', 0, -1], ['↘', 1, -1]].map(([t, p, q]) => ptzBtn(t, p, q)),
             h('button', { type: 'button', class: 'z', onPointerdown: (e) => { e.preventDefault(); ptzGo({ zoom: -1 }); }, onPointerup: ptzStop, onPointerleave: ptzStop }, '− Uzak'), h('span', {}), h('button', { type: 'button', class: 'z', onPointerdown: (e) => { e.preventDefault(); ptzGo({ zoom: 1 }); }, onPointerup: ptzStop, onPointerleave: ptzStop }, '+ Yakın'));
+        // r35: devriye (başlat/durdur/başlangıç/bitiş/alan sil). Ayrı CAMERA_PTZ bileti; sunucu yetkiyi her seferinde yeniden denetler.
+        let devNote = null, armed = null;
+        const devSay = (t, bad) => { if (devNote) { devNote.textContent = t; devNote.style.color = bad ? '#fca5a5' : '#86efac'; } };
+        const devRun = async (op) => { const t = await ptzTicket(); if (!t) { devSay('Yetki yok ya da köprüye ulaşılamadı.', true); return; } let ok = false; try { ok = await api.devriye(t, op); } catch { ok = false; } devSay(ok ? 'Tamam.' : 'Komut gönderilemedi.', !ok); };
+        const devBtn = (o) => h('button', { type: 'button', class: o.danger ? 'dur' : '', 'data-testid': `cam-dev-${o.op}`, onClick: (e) => {
+            if (o.danger) { if (armed !== o.op) { armed = o.op; e.currentTarget.textContent = 'Emin misiniz? Tekrar basın'; setTimeout(() => { armed = null; try { e.target.textContent = o.label; } catch { /* düğme kapandı */ } }, 4000); return; } armed = null; e.currentTarget.textContent = o.label; }
+            void devRun(o.op); } }, o.label);
+        devNote = h('div', { class: 'cam-dev-note', 'data-testid': 'cam-dev-note' }, '');
+        const dev = canShowDevriye(cam, api.configured) ? h('div', { class: 'cam-dev', 'data-testid': 'cam-dev' }, h('b', {}, 'Devriye'), ...DEVRIYE_OPS.map(devBtn), devNote) : null;
         const edit = access.edit ? editPanel(cam) : null;
         const ov = h('div', { class: 'cam-big open', 'data-testid': 'cam-big', role: 'dialog', 'aria-label': `${cam.name} canlı görüntü` }, v, stateEl,
             h('div', { class: 'cam-bar' }, h('b', {}, `${cam.cameraNo ?? ''}${cam.cameraNo ? ' · ' : ''}${cam.name}`), h('span', { style: 'color:#93c5fd;font-size:12px' }, CATEGORY_TR[cam.category] ?? ''), h('span', { class: 'sp' }),
@@ -122,7 +131,7 @@ export async function renderCameraCenterScreen(container, deps, opts = {}) {
                 ...(edit ? [h('button', { type: 'button', 'data-testid': 'cam-edit-btn', onClick: () => edit.classList.toggle('open') }, 'Düzenle')] : []),
                 h('button', { type: 'button', 'data-testid': 'cam-big-fs', onClick: () => { (document.fullscreenElement ? document.exitFullscreen() : ov.requestFullscreen?.())?.catch?.(() => { }); } }, '⛶'),
                 h('button', { type: 'button', 'data-testid': 'cam-big-close', onClick: () => closeBig() }, 'Kapat ✕')),
-            ptz, ...(edit ? [edit] : []), ...(cam.canPtz && api.configured ? [h('div', { class: 'cam-ptz-note' }, 'PTZ: basılı tutun, bırakınca durur')] : []));
+            ptz, ...(dev ? [dev] : []), ...(edit ? [edit] : []), ...(cam.canPtz && api.configured ? [h('div', { class: 'cam-ptz-note' }, 'PTZ: basılı tutun, bırakınca durur')] : []));
         root.append(ov); requestAnimationFrame(() => ov.classList.add('show'));
         let s;
         if (env.noLive) {                                       // iPhone: canlı video yerine saniyede bir kare

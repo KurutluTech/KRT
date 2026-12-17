@@ -101,3 +101,15 @@ export function normalizeMyAccess(d) {
 
 /** '#/kameralar?kamera=…' → https://…/#/kameralar?kamera=…  (NFC etiketine yazılacak tam adres; sorgu parametresi ve hash korunur) */
 export const absoluteUrl = (hash, loc = globalThis.location) => `${loc.origin}${loc.pathname}${String(hash).startsWith('#') ? hash : `#${hash}`}`;
+
+/** r35 · Devriye düğmeleri. Köprü (kamera_gecidi.py) yalnız bu 5 işlemi kabul eder; ekran da yalnız bunları gönderir. */
+export const DEVRIYE_OPS = Object.freeze([
+    { op: 'baslat', label: 'Devriyeyi başlat', danger: false },
+    { op: 'durdur', label: 'Devriyeyi durdur', danger: false },
+    { op: 'baslangic', label: 'Başlangıç işaretle', danger: false },
+    { op: 'son', label: 'Bitiş işaretle', danger: false },
+    { op: 'alan_sil', label: 'Devriye alanını sil', danger: true },
+]);
+export function isDevriyeOp(op) { return DEVRIYE_OPS.some((x) => x.op === op); }
+/** Devriye paneli yalnız PTZ yetkisi olan, PTZ'li kamerada ve köprü tanımlıysa görünür; sunucu yine bilet ile karar verir. */
+export function canShowDevriye(cam, gatewayConfigured) { return !!(cam && cam.canPtz && gatewayConfigured); }

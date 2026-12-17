@@ -37,6 +37,7 @@ export function createCameraApiFromRpc(rpcFn, getToken, cfg = globalThis.window?
         ticket,
         renew: async (t) => { const r = await post('/v1/renew', { t }); return r.ok; },
         ptz: async (t, v) => { const r = await post('/v1/ptz', { t, ...v }); return r.ok; },
+        devriye: async (t, op) => { if (!['baslat', 'durdur', 'baslangic', 'son', 'alan_sil'].includes(op)) return false; const r = await post('/v1/ptz', { t, devriye: op }); return r.ok; },
         frameUrl: (t) => `${gateway}/v1/frame.jpg?t=${encodeURIComponent(t)}`,
     };
 }

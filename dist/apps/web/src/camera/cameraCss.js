@@ -28,6 +28,7 @@ export const CAMERA_CSS = `
 .cam-big .cam-bar b{font-size:16px}.cam-big .sp{flex:1}
 .cam-ptz{position:absolute;right:18px;bottom:18px;z-index:6;display:none;grid-template-columns:repeat(3,58px);gap:6px;background:#0009;padding:10px;border-radius:12px}
 .cam-ptz.on{display:grid}.cam-ptz button{height:52px;font-size:20px;padding:0}.cam-ptz .dur{background:var(--c-red);border-color:var(--c-red);font-size:13px}.cam-ptz .z{font-size:14px}
+.cam-dev{position:absolute;left:18px;bottom:58px;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:46%;background:#0009;padding:8px 10px;border-radius:12px;color:#e2e8f0;font-size:13px}.cam-dev button{height:36px;padding:0 10px;font-size:13px}.cam-dev .dur{background:var(--c-red);border-color:var(--c-red)}.cam-dev-note{flex-basis:100%;min-height:16px;font-size:12px}
 .cam-ptz-note{position:absolute;left:18px;bottom:18px;z-index:6;color:#cbd5e1;font-size:12px;background:#0009;padding:6px 10px;border-radius:8px}
 .cam-edit{position:absolute;right:14px;top:60px;z-index:7;width:300px;background:var(--c-panel);border:1px solid #2a3547;border-radius:10px;padding:12px;display:none}
 .cam-edit.open{display:block}.cam-edit label{display:block;font-size:12px;color:var(--c-mute);margin:8px 0 3px}.cam-edit input,.cam-edit select{width:100%}
