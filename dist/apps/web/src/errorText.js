@@ -187,6 +187,7 @@ const BUSINESS_TR = [
     [/^(?:REVISION_FROZEN|QUOTE_NOT_EDITABLE)/, 'Bu teklif revizyonu gönderildiği için değiştirilemez. Değişiklik için “Yeni revizyon” açın; eski revizyon aynen saklanır.'],
     [/^DUPLICATE_PRODUCT/, 'Bu ürün kodu zaten kayıtlı (büyük/küçük harf ve boşluk farkı sayılmaz). Mevcut ürünü açın; mükerrer ürün açılmaz.'],
     [/^DUPLICATE_CUSTOMER_PART/, 'Bu müşteri için aynı müşteri parça numarası başka bir üründe kayıtlı.'],
+    [/^INVALID_GTIP/, 'GTİP 12 haneli olmalı (yalnız rakam; nokta ve boşluk olabilir). Örnek: 8481.80.81.90.00'],
     [/^DUPLICATE_REVISION/, 'Bu revizyon kodu üründe zaten var.'],
     [/^DRAFT_REVISION_EXISTS/, 'Üründe açık bir taslak revizyon var; önce onu tamamlayın veya yayımlayın.'],
     [/^APPROVAL_REQUIRED/, 'Yürürlükteki revizyonun değişimi doğrudan yapılamaz: revizyonu onaya gönderin, yetkili onaylasın.'],

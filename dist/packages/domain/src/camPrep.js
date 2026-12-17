@@ -75,3 +75,28 @@ export function programCompliance({ programs = [], ops = [], wos = [] }) {
         return { id: p.id, programNo: p.programNo, rev: camRevText(p.revision), status: p.status, identity: programIdentity(p), sha: p.ncSha256 ?? null, usedBy: used.length, wrongRevision: wrong.length, ok: issues.length === 0, issues };
     });
 }
+// 022.01 (r39, Ender Bey kararı K3: "programa bağlı kalsın ve aranabilsin") — takım listesi programın altında kalır; arama yalnız süzer, yeni kayıt üretmez.
+const trNorm = (s) => String(s ?? '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+export function programToolList(programId, programTools = []) {
+    const m = new Map();
+    for (const t of programTools) {
+        if (t.camProgramId !== programId) continue;
+        const k = String(t.toolType ?? '').trim() || '(türü yazılmamış)';
+        m.set(k, (m.get(k) ?? 0) + (Number(t.qty) || 0));
+    }
+    return [...m.entries()].map(([toolType, qty]) => ({ toolType, qty })).sort((a, b) => a.toolType.localeCompare(b.toolType, 'tr'));
+}
+export function searchProgramTools({ programs = [], programTools = [] }, q) {
+    const nq = trNorm(q);
+    const terms = nq ? nq.split(' ') : [];
+    const out = [];
+    for (const p of programs) {
+        const tools = programToolList(p.id, programTools);
+        const hay = (t) => trNorm(t.toolType);
+        const progHit = terms.length > 0 && terms.every((w) => trNorm(p.programNo).includes(w));
+        const marked = tools.map((t) => ({ ...t, match: terms.length > 0 && terms.every((w) => hay(t).includes(w)) }));
+        if (terms.length && !progHit && !marked.some((t) => t.match)) continue;
+        out.push({ programId: p.id, programNo: p.programNo, rev: camRevText(p.revision), status: p.status, tools: marked, hits: marked.filter((t) => t.match).length });
+    }
+    return out.sort((a, b) => (b.hits - a.hits) || String(a.programNo).localeCompare(String(b.programNo), 'tr'));
+}

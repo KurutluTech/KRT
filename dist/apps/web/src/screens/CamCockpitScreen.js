@@ -2,7 +2,7 @@
 // Yalnız OKUR. Üretim başlatma kapıları sunucudadır (operation_start_refusal); bu ekran aynı kapıları görünür kılar, yeni karar vermez.
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import qrcode from '../vendor/qrcode-generator.js';
-import { buildCamQueue, programCompliance, CAM_STATE_TR } from '../../../../packages/domain/src/camPrep.js';
+import { buildCamQueue, programCompliance, CAM_STATE_TR, programToolList, searchProgramTools } from '../../../../packages/domain/src/camPrep.js';
 import { physicalPrep, PREP_STATE_TR } from '../../../../packages/domain/src/toolPrep.js';
 import { errorText } from '../errorText.js';
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -48,12 +48,28 @@ export async function renderCamCockpitScreen(container, api, today = todayIso())
             x.state === 'TOOLS_MISSING' ? h('a', { href: `#/takim-hazirlik?is=${x.woId}${x.machineId ? '&makine=' + x.machineId : ''}`, class: 'woc-link' }, 'Takım hazırlığına git →') : null,
             h('a', { href: '#/takimhane-montaj', class: 'woc-link' }, 'Holder / montaj / preset →')),
         x.programId && api.assignTask ? taskForm(x) : null);
-    const cRow = (c) => h('div', { class: 'card', 'data-testid': 'cam-prog', 'data-ok': String(c.ok), style: 'margin:6px 0;padding:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, qrNode(c.identity),
-        h('div', {}, h('b', {}, `${c.programNo} ${c.rev}`), ' ', h('span', { class: c.ok ? 'chip' : 'chip bad' }, c.ok ? 'UYGUN' : 'UYGUN DEĞİL'), h('div', { class: 'mut' }, `${c.status} · ${c.identity} · kullanan operasyon: ${c.usedBy}`), c.issues.length ? h('div', { class: 'mut' }, `Sorun: ${c.issues.join('; ')}`) : null));
+    const toolsOf = (pid) => programToolList(pid, f.programTools ?? []);
+    const toolTable = (tools, tid) => tools.length ? h('table', { 'data-testid': tid, style: 'margin-top:4px' }, h('tr', {}, h('th', {}, 'Takım türü'), h('th', {}, 'Adet')), ...tools.map((t) => h('tr', { 'data-testid': 'cam-tool-line', 'data-match': String(!!t.match), style: t.match ? 'font-weight:700;background:rgba(250,204,21,.18)' : '' }, h('td', {}, t.toolType), h('td', {}, String(t.qty))))) : h('div', { class: 'mut', 'data-testid': tid + '-empty' }, 'Bu programa bağlı takım listesi yok.');
+    const cRow = (c) => { const tl = toolsOf(c.id); return h('div', { class: 'card', 'data-testid': 'cam-prog', 'data-ok': String(c.ok), style: 'margin:6px 0;padding:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, qrNode(c.identity),
+        h('div', {}, h('b', {}, `${c.programNo} ${c.rev}`), ' ', h('span', { class: c.ok ? 'chip' : 'chip bad' }, c.ok ? 'UYGUN' : 'UYGUN DEĞİL'), h('div', { class: 'mut' }, `${c.status} · ${c.identity} · kullanan operasyon: ${c.usedBy}`), c.issues.length ? h('div', { class: 'mut' }, `Sorun: ${c.issues.join('; ')}`) : null,
+            h('details', { 'data-testid': 'cam-prog-tools' }, h('summary', {}, `Takım listesi (${tl.length} tür)`), toolTable(tl, 'cam-prog-tool-table')))); };
+    // 022.01 — takım listesinde arama: program numarası ya da takım türü (ör. "matkap 8", "T12", "freze"). Liste programa bağlı kalır.
+    const sResults = h('div', { 'data-testid': 'cam-tool-search-results' });
+    const sInput = h('input', { type: 'search', placeholder: 'Takım türü ya da program no ara (ör. matkap 8)', 'data-testid': 'cam-tool-search', style: 'min-width:280px' });
+    const runSearch = () => {
+        const q = sInput.value;
+        if (!q.trim()) { mount(sResults, h('div', { class: 'mut' }, 'Aramak için yazın; sonuçta takımı kullanan programlar ve her programın tam takım listesi görünür.')); return; }
+        const r = searchProgramTools({ programs: f.programs ?? [], programTools: f.programTools ?? [] }, q);
+        mount(sResults, r.length ? h('div', {}, h('div', { class: 'mut', 'data-testid': 'cam-tool-search-count' }, `${r.length} program bulundu`), ...r.slice(0, 60).map((x) => h('div', { class: 'card', 'data-testid': 'cam-tool-hit', 'data-program': x.programId, style: 'margin:6px 0;padding:8px' }, h('b', {}, `${x.programNo} ${x.rev}`), ' ', h('span', { class: 'chip' }, x.status), x.hits ? h('span', { class: 'mut' }, ` · eşleşen takım: ${x.hits}`) : h('span', { class: 'mut' }, ' · program numarası eşleşti'), toolTable(x.tools, 'cam-tool-hit-table'))))
+            : h('div', { class: 'mut', 'data-testid': 'cam-tool-search-none' }, 'Eşleşen program ya da takım bulunamadı.'));
+    };
+    sInput.addEventListener('input', runSearch);
+    runSearch();
     mount(container, h('div', { class: 'card', 'data-testid': 'cam-root' }, h('h1', {}, 'CAM Hazırlık Kokpiti'),
         ...(f.unreadable.length ? [h('div', { class: 'banner warn' }, `Okunamayan kaynak: ${[...new Set(f.unreadable)].join(', ')} — sonuçlar eksik veriyle verildi.`)] : []),
         h('div', { class: 'mut', 'data-testid': 'cam-counts' }, `Bekleyen operasyon: ${queue.length} · hazır: ${cnt('READY')} · ` + Object.keys(CAM_STATE_TR).filter((s) => s !== 'READY' && cnt(s)).map((s) => `${CAM_STATE_TR[s].toLocaleLowerCase('tr')}: ${cnt(s)}`).join(' · ')),
         h('h2', {}, 'Program kuyruğu ve hazırlık riski'), ...(bad.length ? bad.slice(0, 80).map(row) : [h('div', { class: 'mut' }, queue.length ? 'Hazır olmayan operasyon yok.' : 'Bekleyen CAM operasyonu yok.')]),
+        h('h2', {}, 'Takım listesinde ara'), h('div', { class: 'row' }, sInput), sResults,
         h('h2', {}, 'NC program uygunluğu (sürüm · checksum · revizyon)'), ...comp.slice(0, 80).map(cRow), comp.length ? null : h('div', { class: 'mut' }, 'CAM programı kaydı yok.'),
         h('div', { class: 'mut', style: 'margin-top:8px' }, 'Bu ekran yalnız okur. Program yayını, takım bağlama ve görev atama ilgili ekranlardan, yetkiye göre yapılır; üretim başlatma kapıları sunucudadır.')));
 }

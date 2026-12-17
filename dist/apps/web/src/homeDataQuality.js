@@ -1,6 +1,6 @@
 // KMI 002.V6-01 — veri kalitesi görevleri kişisel akışta: eksik müşteri ülkesi, sıfır/eksik birim fiyat, yayınlanmış revizyonu olmayan açık sipariş kalemi.
 // Yalnız okur (RLS); kayıt/atama yok. Kaynak okunamazsa kalem UYDURULMAZ ve ana sorgu bozulmaz (boş = "okunamadı" olabilir; ana görev kaynağı kendi durumunu bildirir).
-// NOT: GTİP için veri modelinde alan YOK (customers/products/order_items'ta gtip sütunu bulunmuyor) — bu kontrol alan eklenene kadar kapsam dışıdır.
+// NOT: GTİP r39'da product_master.gtip olarak eklendi; Ender Bey kararı K4 (17.12.2026) gereği ZORUNLU DEĞİL — bu yüzden eksik GTİP veri kalitesi görevi üretmez.
 export const DQ_CAP = 50;
 export function buildDataQualityItems({ customers = [], items = [], releasedProductIds = null, productCodes = new Map() } = {}) {
     const out = [];

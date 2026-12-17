@@ -3,6 +3,9 @@ export function createProductMasterApi(client, session) {
     return {
         search: (q, family, status) => rpc('product_search', { p_q: q || null, p_family: family || null, p_status: status || null, p_limit: 100 }),
         card: (id) => rpc('product_card', { p_product: id }),
+        // 002 GTİP (r39): isteğe bağlı; biçim/yetki sunucuda (product_gtip_get / product_gtip_set)
+        gtip: (id) => rpc('product_gtip_get', { p_product: id }),
+        gtipSet: (id, gtip, reason) => rpc('product_gtip_set', { p_product: id, p_gtip: gtip ?? '', p_reason: reason || null }),
         create: (i, rid) => rpc('product_create_full', { p_code: i.code, p_name: i.name, p_customer: i.customerId, p_customer_part_no: i.customerPartNo, p_family: i.family, p_description: i.description, p_material: i.material, p_client_request_id: rid }),
         update: (id, i, reason) => rpc('product_master_update', { p_product: id, p_name: i.name, p_customer: i.customerId, p_customer_part_no: i.customerPartNo, p_family: i.family, p_description: i.description, p_material: i.material, p_status: i.status, p_reason: reason }),
         customers: async () => (await client.select('customers', { columns: 'id,code,name', order: 'name.asc' }, session)),

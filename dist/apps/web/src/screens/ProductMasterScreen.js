@@ -150,9 +150,24 @@ export async function renderProductMasterScreen(container, api, state = {}) {
                 const cust = h('select', { 'data-testid': 'pm-f-customer' }, h('option', { value: '' }, '— yok —'), ...customers.map((x) => h('option', { value: x.id, selected: x.id === p.customerId }, `${x.name} (${x.code})`)));
                 const status = h('select', { 'data-testid': 'pm-f-status' }, h('option', { value: 'ACTIVE', selected: p.status === 'ACTIVE' }, 'Aktif'), h('option', { value: 'PASSIVE', selected: p.status === 'PASSIVE' }, 'Pasif'));
                 const ro = (l, v) => h('div', {}, h('label', {}, l), h('div', {}, v ?? '—'));
+                // 002 GTİP (r39, karar K4: zorunlu değil ama tutulur) — ayrı kayıt; biçim ve yetki sunucuda.
+                let g = null, gErr = null;
+                try { g = api.gtip ? await api.gtip(id) : null; } catch (e) { gErr = e; }
+                const gIn = h('input', { type: 'text', 'data-testid': 'pm-gtip-input', value: g?.gtip ?? '', placeholder: '12 hane, ör. 8481.80.81.90.00', inputmode: 'numeric', style: 'max-width:220px' });
+                const gWhy = h('input', { type: 'text', 'data-testid': 'pm-gtip-why', placeholder: 'Gerekçe (isteğe bağlı)' });
+                const gMsg = h('span', { class: 'mut', 'data-testid': 'pm-gtip-msg' });
+                const gtipCard = gErr ? h('div', { class: 'card', 'data-testid': 'pm-gtip' }, h('h2', {}, 'GTİP'), h('div', { class: 'mut', 'data-testid': 'pm-gtip-error' }, errorText(gErr)))
+                    : !g ? null
+                    : h('div', { class: 'card', 'data-testid': 'pm-gtip' }, h('h2', {}, 'GTİP (gümrük tarife kodu)'), h('div', { class: 'mut' }, 'Zorunlu değil. 12 haneli kod noktalı ya da noktasız yazılabilir; sistem 8481.80.81.90.00 biçiminde saklar. Boş bırakıp kaydetmek kodu siler.'),
+                        g.canEdit ? h('div', { class: 'row', style: 'margin-top:6px' }, gIn, gWhy, h('button', { type: 'button', class: 'primary', 'data-testid': 'pm-gtip-save', onClick: async () => {
+                            try { gMsg.className = 'mut'; gMsg.textContent = 'Kaydediliyor…'; const r = await api.gtipSet(id, val(gIn), val(gWhy)); gIn.value = r.gtip ?? ''; gMsg.textContent = r.changed ? (r.gtip ? `Kaydedildi: ${r.gtip}` : 'GTİP silindi.') : 'Değişiklik yok.'; }
+                            catch (e) { gMsg.className = 'banner bad'; gMsg.textContent = errorText(e); }
+                        } }, 'GTİP kaydet'), gMsg)
+                        : h('div', { 'data-testid': 'pm-gtip-value', style: 'margin-top:6px;font-weight:700' }, g.gtip ?? '— girilmemiş'));
+                const wg = (card) => gtipCard ? h('div', {}, card, gtipCard) : card;
                 if (!c.canEdit)
-                    return h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu', p.code), ro('Ad', p.name), ro('Aile', p.family), ro('Malzeme', p.material), ro('Açıklama', p.description), ro('Müşteri', p.customerName), ro('Müşteri parça no', p.customerPartNo)), h('div', { class: 'mut' }, 'Düzenleme yetkiniz yok (BOM_RELEASE).'));
-                return h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu (değişmez)', p.code), h('div', {}, h('label', {}, 'Ad'), name), h('div', {}, h('label', {}, 'Müşteri'), cust), h('div', {}, h('label', {}, 'Müşteri parça no'), part), h('div', {}, h('label', {}, 'Aile'), fam), h('div', {}, h('label', {}, 'Malzeme'), mat), h('div', {}, h('label', {}, 'Açıklama'), desc), h('div', {}, h('label', {}, 'Durum'), status)), h('div', { style: 'margin-top:8px' }, why), h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { type: 'button', class: 'primary', 'data-testid': 'pm-f-save', onClick: async () => {
+                    return wg(h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu', p.code), ro('Ad', p.name), ro('Aile', p.family), ro('Malzeme', p.material), ro('Açıklama', p.description), ro('Müşteri', p.customerName), ro('Müşteri parça no', p.customerPartNo)), h('div', { class: 'mut' }, 'Düzenleme yetkiniz yok (BOM_RELEASE).')));
+                return wg(h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu (değişmez)', p.code), h('div', {}, h('label', {}, 'Ad'), name), h('div', {}, h('label', {}, 'Müşteri'), cust), h('div', {}, h('label', {}, 'Müşteri parça no'), part), h('div', {}, h('label', {}, 'Aile'), fam), h('div', {}, h('label', {}, 'Malzeme'), mat), h('div', {}, h('label', {}, 'Açıklama'), desc), h('div', {}, h('label', {}, 'Durum'), status)), h('div', { style: 'margin-top:8px' }, why), h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { type: 'button', class: 'primary', 'data-testid': 'pm-f-save', onClick: async () => {
                         try {
                             const r = await api.update(id, { name: val(name), customerId: val(cust) || null, customerPartNo: val(part), family: val(fam), description: val(desc), material: val(mat), status: val(status) }, val(why));
                             await go({ product: id, banner: { kind: 'info', text: r.changed ? 'Kaydedildi.' : 'Değişiklik yok.' } });
@@ -160,7 +175,7 @@ export async function renderProductMasterScreen(container, api, state = {}) {
                         catch (e) {
                             fail(e);
                         }
-                    } }, 'Kaydet')));
+                    } }, 'Kaydet'))));
             });
         if (tab === 'revizyon')
             return guard(async () => {
