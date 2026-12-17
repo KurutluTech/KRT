@@ -63,6 +63,8 @@ export const OPEN_RULES = {
     '/kalite': { any: ['FIRST_PIECE_APPROVE', 'QUALITY_HOLD_RELEASE', 'QUALITY_REJECT', 'OPERATION_QC_RECORD', 'FINAL_PRODUCTION_RELEASE'] },
     '/sevkiyat': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'COMMERCIAL_RELEASE', 'MANAGEMENT_RELEASE'] },
     '/depo': { any: ['WAREHOUSE_RECORD'] },
+    // r38 KMI-060: Bitmiş Ürün Deposu — sunucu (fg_warehouse_overview) aynı yetkileri ayrıca denetler.
+    '/mamul-depo': { any: ['WAREHOUSE_RECORD', 'SHIPMENT_MANAGE', 'MANAGEMENT_VIEW', 'QUALITY_HOLD_OPEN', 'OPERATION_QC_RECORD'] },
     '/satinalma': { any: ['PURCHASE_ORDER_MANAGE', 'PURCHASING_APPROVE', 'WAREHOUSE_RECORD'] },
 };
 /**
@@ -108,7 +110,7 @@ export const ROLE_HOME = {
     CAM: ['/takimhane-montaj', '/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
     PURCHASING: ['/talepler', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
-    SHIPPING: ['/sevkiyat', '/depo', '/is-emirleri', '/tara', '/gorevler'],
+    SHIPPING: ['/sevkiyat', '/mamul-depo', '/depo', '/is-emirleri', '/tara', '/gorevler'],
     MANAGEMENT: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/cam-kokpiti', '/muhendislik', '/oee', '/gorevler'],
     ADMIN: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/personel-yetki', '/personel', '/gorevler'],
 };

@@ -74,7 +74,7 @@ export const DEPT_FUNCTIONS = {
         P('Canonical stok hareketleri', '/depo', 'Hareket kaydı var; tam defter ve ayrıştırılmış görünüm planlı.', 'KMI-057'),
         L('Lokasyon, LOT ve sayım', 'Planlı; sayım ve raf lokasyonu yok.', 'KMI-058'),
         L('Üretime çıkış ve WIP', 'Planlı; ara stok izleme yok.', 'KMI-059'),
-        L('Bitmiş ürün deposu', 'Planlı.', 'KMI-060'),
+        P('Bitmiş ürün deposu', '/mamul-depo', 'Mamul lotları, sevke uygun adet, kalite/HOLD kapısı, etiket ve sevkiyat taslağı; koli/palet bazlı paketleme ayrı kayıt değil (sevkiyat hazırlığındaki paket kaydı gösterilir).', 'KMI-060'),
         L('Depo kokpiti (özet ekran)', 'Planlı.', 'KMI-056'),
     ],
     buy: [

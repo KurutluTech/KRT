@@ -106,6 +106,7 @@ export const NAV_TREE = [
         ] },
     { id: 'wh', short: 'Depo', title: 'DEPO & STOK', icon: 'box', items: [
             { path: '/depo', label: 'Depo / Stok', icon: 'box' },
+            { path: '/mamul-depo', label: 'Bitmiş Ürün Deposu', icon: 'box' },
         ] },
     { id: 'buy', short: 'Satınalma', title: 'SATINALMA', icon: 'cart', items: [
             { path: '/satinalma', label: 'Satınalma / Mal Kabul', icon: 'cart' },
