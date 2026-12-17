@@ -38,6 +38,15 @@ export function createCameraApiFromRpc(rpcFn, getToken, cfg = globalThis.window?
         renew: async (t) => { const r = await post('/v1/renew', { t }); return r.ok; },
         ptz: async (t, v) => { const r = await post('/v1/ptz', { t, ...v }); return r.ok; },
         devriye: async (t, op) => { if (!['baslat', 'durdur', 'baslangic', 'son', 'alan_sil'].includes(op)) return false; const r = await post('/v1/ptz', { t, devriye: op }); return r.ok; },
+        // r37: kayıtlı konumlara GİTME (Ev + favori). Kaydetme/silme/ad/bekleme bu ekrandan AÇILMAZ; köprü de yalnız bunları kabul eder.
+        konumGit: async (t, hedef) => {
+            let body;
+            if (hedef === 'ev') body = { t, ev: 'git' };
+            else if (Number.isInteger(hedef) && hedef >= 0 && hedef < 20) body = { t, konum: { git: hedef } };
+            else return false;
+            const r = await post('/v1/ptz', body); return r.ok;
+        },
+        konumlar: async (t) => { try { const r = await post('/v1/ptz', { t, konumlar: true }); if (!r.ok) return null; return await r.json(); } catch { return null; } },
         frameUrl: (t) => `${gateway}/v1/frame.jpg?t=${encodeURIComponent(t)}`,
     };
 }

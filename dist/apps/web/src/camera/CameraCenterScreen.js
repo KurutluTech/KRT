@@ -2,7 +2,7 @@
 // Ekran yalnız sunucunun verdiği kameraları çizer (camera_list); yetkisiz kameranın görüntü/bilet/bağlantı bilgisi buraya hiç gelmez.
 import { h } from '../../../../packages/ui/src/h.js';
 import { CAMERA_CSS } from './cameraCss.js';
-import { isNoLiveVideo, CATEGORIES, CATEGORY_TR, cameraDeepLink, GRID_SIZES, gridColumns, gridOptions, liveLimit, pageOf, tileMode, filterCameras, DEVRIYE_OPS, canShowDevriye } from './cameraModel.js';
+import { isNoLiveVideo, CATEGORIES, CATEGORY_TR, cameraDeepLink, GRID_SIZES, gridColumns, gridOptions, liveLimit, pageOf, tileMode, filterCameras, DEVRIYE_OPS, canShowDevriye, normalizeKonumlar } from './cameraModel.js';
 import { createLiveSession, createSnapshotSession, watchStall } from './liveSession.js';
 import { renderCameraSketch } from './cameraSketch.js';
 import { renderNfcPanel } from './nfcPanel.js';
@@ -123,7 +123,16 @@ export async function renderCameraCenterScreen(container, deps, opts = {}) {
             if (o.danger) { if (armed !== o.op) { armed = o.op; e.currentTarget.textContent = 'Emin misiniz? Tekrar basın'; setTimeout(() => { armed = null; try { e.target.textContent = o.label; } catch { /* düğme kapandı */ } }, 4000); return; } armed = null; e.currentTarget.textContent = o.label; }
             void devRun(o.op); } }, o.label);
         devNote = h('div', { class: 'cam-dev-note', 'data-testid': 'cam-dev-note' }, '');
-        const dev = canShowDevriye(cam, api.configured) ? h('div', { class: 'cam-dev', 'data-testid': 'cam-dev' }, h('b', {}, 'Devriye'), ...DEVRIYE_OPS.map(devBtn), devNote) : null;
+        // r37: Ev + kayıtlı konumlar (yalnız GİT). Liste köprüden okunur; konum kaydetme/silme bu ekranda yok.
+        const konumBox = h('div', { class: 'cam-pos', 'data-testid': 'cam-pos', style: 'display:none' });
+        const konumGit = async (hedef, ad) => { const t = await ptzTicket(); if (!t) { devSay('Yetki yok ya da köprüye ulaşılamadı.', true); return; } let ok = false; try { ok = await api.konumGit(t, hedef); } catch { ok = false; } devSay(ok ? `${ad}: gidiyor…` : `${ad}: komut gönderilemedi (konum kayıtlı mı?).`, !ok); };
+        const konumYukle = async () => {
+            const t = await ptzTicket(); if (!t) return; const k = normalizeKonumlar(await api.konumlar(t)); if (!ovAlive()) return;
+            const btns = []; if (k.evKayitli) btns.push(h('button', { type: 'button', 'data-testid': 'cam-pos-ev', title: 'Ev konumuna git (devriye durur)', onClick: () => void konumGit('ev', 'Ev') }, '⌂ Ev'));
+            for (const x of k.liste) btns.push(h('button', { type: 'button', 'data-testid': 'cam-pos-btn', onClick: () => void konumGit(x.k, x.ad) }, x.ad));
+            if (!btns.length) return; konumBox.replaceChildren(h('b', {}, 'Konumlar'), ...btns); konumBox.style.display = '';
+        };
+        const dev = canShowDevriye(cam, api.configured) ? h('div', { class: 'cam-dev', 'data-testid': 'cam-dev' }, h('b', {}, 'Devriye'), ...DEVRIYE_OPS.map(devBtn), konumBox, devNote) : null;
         const edit = access.edit ? editPanel(cam) : null;
         const ov = h('div', { class: 'cam-big open', 'data-testid': 'cam-big', role: 'dialog', 'aria-label': `${cam.name} canlı görüntü` }, v, stateEl,
             h('div', { class: 'cam-bar' }, h('b', {}, `${cam.cameraNo ?? ''}${cam.cameraNo ? ' · ' : ''}${cam.name}`), h('span', { style: 'color:#93c5fd;font-size:12px' }, CATEGORY_TR[cam.category] ?? ''), h('span', { class: 'sp' }),
@@ -151,7 +160,9 @@ export async function renderCameraCenterScreen(container, deps, opts = {}) {
         function ptzGo(v2) { if (mv) clearInterval(mv); const body2 = { pan: 0, tilt: 0, zoom: 0, odak: 0, ...v2 }; void send(body2); mv = setInterval(() => void send(body2), 400); }
         function ptzStop() { if (mv) { clearInterval(mv); mv = null; } void send({ dur: true }); }
         function ptzBtn(t, p, q) { return h('button', { type: 'button', onPointerdown: (e) => { e.preventDefault(); ptzGo({ pan: p, tilt: q }); }, onPointerup: ptzStop, onPointerleave: ptzStop, onPointercancel: ptzStop }, t); }
+        const ovAlive = () => ov.isConnected && big?.ov === ov;
         big = { s, ov, ptzStop, cam };
+        if (dev) void konumYukle();
         history.replaceState(null, '', `#/kameralar?kamera=${encodeURIComponent(cam.id)}`);
     }
     function closeBig(silent) {

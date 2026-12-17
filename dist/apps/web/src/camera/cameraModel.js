@@ -113,3 +113,17 @@ export const DEVRIYE_OPS = Object.freeze([
 export function isDevriyeOp(op) { return DEVRIYE_OPS.some((x) => x.op === op); }
 /** Devriye paneli yalnız PTZ yetkisi olan, PTZ'li kamerada ve köprü tanımlıysa görünür; sunucu yine bilet ile karar verir. */
 export function canShowDevriye(cam, gatewayConfigured) { return !!(cam && cam.canPtz && gatewayConfigured); }
+
+/** r37 · Kayıtlı konumlar. Köprü yanıtı ({ev:{kayitli}, konumlar:[{k,ad,kayitli}]}) güvenli listeye çevrilir: yalnız kayıtlı konumlar, en çok 12, ad en çok 20 karakter. */
+export function normalizeKonumlar(b) {
+    const ok = b && typeof b === 'object' && b.ok === true;
+    const evKayitli = !!(ok && b.ev && b.ev.kayitli === true);
+    const liste = [];
+    if (ok && Array.isArray(b.konumlar)) {
+        for (const x of b.konumlar) {
+            if (liste.length >= 12) break;
+            if (x && Number.isInteger(x.k) && x.k >= 0 && x.k < 20 && x.kayitli === true) liste.push({ k: x.k, ad: String(x.ad ?? '').replace(/[\u0000-\u001f<>]/g, '').slice(0, 20) || `Konum ${x.k + 1}` });
+        }
+    }
+    return { evKayitli, liste };
+}
