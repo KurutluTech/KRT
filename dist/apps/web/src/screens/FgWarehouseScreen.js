@@ -21,7 +21,7 @@ export async function renderFgWarehouseScreen(container, api) {
             h('span', { class: l.shippable ? 'chip' : 'chip warn' }, FG_STATE_TR[l.state] ?? l.state), l.isPilot ? h('span', { class: 'chip warn' }, 'TEST/PİLOT — sevke sayılmaz') : null,
             h('div', { class: 'mut' }, `Sipariş ${l.customerPo ?? '—'}${l.customerName ? ' · ' + l.customerName : ''} · termin ${l.dueDate ?? '—'} · İE ${short(l.workOrderId)} (${l.woStatus ?? '—'}) · Final kalite: ${l.finalQuality === 'APPROVED' ? 'onaylı' : l.finalQuality === 'REJECTED' ? 'RED' : 'yok'}`),
             h('div', { class: 'mut', 'data-testid': 'fg-label' }, l.labelCode ? `Etiket: ${l.labelCode}` : 'Etiket basılmadı.'),
-            l.shipmentId ? h('div', { class: 'mut', 'data-testid': 'fg-ship' }, `Sevkiyatta: ${short(l.shipmentId)} (${l.shipmentStatus ?? '—'})${l.packagingRef ? ` · paket ${l.packagingRef} · paketlenen ${l.packedQty ?? '—'}` : ' · paketleme kaydı yok'}`) : null,
+            l.shipmentId ? h('div', { class: 'mut', 'data-testid': 'fg-ship' }, `Sevkiyatta: ${short(l.shipmentId)} (${l.shipmentStatus ?? '—'})${l.packagingRef ? ` · paket ${l.packagingRef} · paketlenen ${l.packedQty ?? '—'}` : ' · paketleme kaydı yok'}`, l.shipmentStatus === 'DRAFT' ? [' · ', h('a', { 'data-testid': 'fg-packing-link', href: `#/paketleme?sevk=${encodeURIComponent(l.shipmentId)}` }, 'Koli / palet')] : null) : null,
             g ? h('div', { class: 'banner warn', 'data-testid': 'fg-gap' }, g) : null,
             acts.length ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' },
                 acts.includes('RELEASE') || acts.includes('HOLD') ? why : null,

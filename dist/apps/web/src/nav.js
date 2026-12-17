@@ -115,6 +115,7 @@ export const NAV_TREE = [
         ] },
     { id: 'ship', short: 'Sevkiyat', title: 'LOJİSTİK & SEVKİYAT', icon: 'truck', items: [
             { path: '/sevkiyat', label: 'Sevkiyat / Lojistik', icon: 'truck' },
+            { path: '/paketleme', label: 'Paketleme (koli / palet)', icon: 'box' },
             { path: '/sevkiyat-iade', label: 'Sevkiyat İadesi / Sevk Geri Alma', icon: 'truck' },
         ] },
     { id: 'hr', short: 'İK', title: 'İNSAN KAYNAKLARI', icon: 'users', items: [

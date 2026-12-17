@@ -169,6 +169,8 @@ import { createCamCockpitApi } from './camCockpitApi.js';
 import { createFixtureSetupApi } from './fixtureSetupApi.js';
 import { createFgWarehouseApi } from './fgWarehouseApi.js';
 import { renderFgWarehouseScreen } from './screens/FgWarehouseScreen.js';
+import { createShipPackingApi } from './shipPackingApi.js';
+import { renderShipPackingScreen } from './screens/ShipPackingScreen.js';
 import { createToolAssemblyApi } from './toolAssemblyApi.js';
 import { renderToolAssemblyScreen } from './screens/ToolAssemblyScreen.js';
 import { renderFixtureSetupScreen } from './screens/FixtureSetupScreen.js';
@@ -387,6 +389,7 @@ export const ROUTES = [
     { path: '/sevkiyat', label: 'Sevkiyat / Lojistik', group: 'Saha', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'SEVKIYAT') },
     { path: '/depo', label: 'Depo / Stok / Malzeme', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'DEPO') },
     { path: '/mamul-depo', label: 'Bitmiş Ürün Deposu', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderFgWarehouseScreen(el, createFgWarehouseApi(c, s)) },
+    { path: '/paketleme', label: 'Paketleme istasyonu (koli / palet)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderShipPackingScreen(el, createShipPackingApi(c, s), { shipId: q.get('sevk') }) },
     { path: '/takimhane', label: 'Takımhane', group: 'Saha', inMenu: true, render: (el, c, s) => { const dc = createDocumentControlApi(c, s); return renderToolroomScreen(el, { api: createToolroomApi(c, s), lists: { pw: createProductWorkspaceApi(c, s), load: async () => (await dc.list('', '', true)).filter((r) => r.docType === 'TOOL_LIST' && r.status === 'ACTIVE').map((r) => ({ docNo: r.docNo, title: r.title, productId: r.productId, productCode: r.productCode, productName: r.productName, revision: r.revision, revisionId: r.revisionId, state: r.state, versionNo: r.latestVersionNo, opLinks: r.opLinks, awaiting: r.awaiting })) } }); } },
     { path: '/komuta', label: 'Performance Center', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => renderPerformanceCenter(el, createPerformanceCenterSources(c, s), { today: istanbulToday(), dept: q.get('birim'), refreshMs: 60_000 }) },
     { path: '/sevkiyat-belgeleri', label: 'Sevkiyat belgeleri (fatura / irsaliye)', group: 'Muhasebe', inMenu: NEW_BACKEND_LIVE, render: (el, c, s, q, a) => renderShipmentDocsScreen(el, { api: createShipmentDocsApi(c, s), me: s?.user.id ?? null, canPrepare: a.actions.includes('SHIPMENT_MANAGE') || a.roles.some((x) => ['ADMIN'].includes(x)), canDecide: a.actions.includes('ACCOUNTING_MUTATION') || a.roles.some((x) => ['ADMIN'].includes(x)) }, {}) },
