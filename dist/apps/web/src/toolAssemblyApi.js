@@ -4,6 +4,9 @@ export function createToolAssemblyApi(client, session) {
     const sel = (table, columns, filters, order, limit = 1000) => client.select(table, { columns, ...(filters ? { filters } : {}), ...(order ? { order } : {}), limit }, session);
     return {
         queue: () => rpc('tool_prep_queue', {}),
+        // 023.05 A/2: uyarı eşiği (gün). Parametre kaydı yoksa / işlev yoksa varsayılan 2. Değişiklik yalnız yetkili yönetici (param_set) — sunucu reddeder.
+        async prepWarnDays() { try { const r = await rpc('toolroom_prep_warn_days', {}); return { days: Number(r?.days ?? 2), source: r?.source ?? 'DEFAULT' }; } catch { return { days: 2, source: 'DEFAULT' }; } },
+        setPrepWarnDays: (days, reason) => rpc('param_set', { p_def: 'TOOLROOM_PREP_WARN_DAYS', p_scope: null, p_value: Number(days), p_valid_from: null, p_valid_to: null, p_reason: reason || 'Takımhane uyarı eşiği güncellendi' }),
         people: () => rpc('task_assignable_people', {}),
         assignTask: (a) => rpc('cam_task_assign', { p_program: a.programId, p_kind: 'TOOL_PREP', p_assignee: a.assignee || null, p_wo: a.woId || null, p_due: a.due || null, p_note: a.note || null, p_request_id: a.requestId }),
         holders: () => sel('tool_holders', 'id,code,holder_type,taper,bore_mm,gauge_length_mm,max_rpm,status,location', null, 'code.asc', 2000),

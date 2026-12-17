@@ -20,7 +20,12 @@ const LEVEL_RANK = { KRITIK: 0, YUKSEK: 1, PLAN_TARIHI_YOK: 2, NORMAL: 3, HAZIR:
 export const LEVEL_TR = { KRITIK: 'Plan tarihi geçti — takım hazır değil', YUKSEK: 'Plan tarihine ≤2 gün — takım hazır değil', PLAN_TARIHI_YOK: 'Plan tarihi yok — gecikme hesaplanamıyor', NORMAL: 'Takım hazırlığı sürüyor', HAZIR: 'Takımlar fiziksel olarak hazır' };
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
 /** 023.01/.02/.04: tool_prep_queue satırlarından operasyon bazlı hazırlık kuyruğu. Plan tarihi yoksa gecikme uydurulmaz. */
-export function prepQueue(rows = [], today) {
+export const DEFAULT_WARN_DAYS = 2;
+/** Eşik 0..30 tam sayı; geçersizse varsayılan 2. YALNIZ görsel uyarı seviyesi — üretim engeli üretmez. */
+export function normWarnDays(v) { if (v === null || v === undefined || v === '') return DEFAULT_WARN_DAYS; const n = Number(v); return Number.isInteger(n) && n >= 0 && n <= 30 ? n : DEFAULT_WARN_DAYS; }
+export function levelText(level, warnDays = DEFAULT_WARN_DAYS) { return level === 'YUKSEK' ? `Plan tarihine ≤${normWarnDays(warnDays)} gün — takım hazır değil` : LEVEL_TR[level]; }
+export function prepQueue(rows = [], today, warnDays = DEFAULT_WARN_DAYS) {
+    const wd = normWarnDays(warnDays);
     const m = new Map();
     for (const r of rows) {
         const k = `${r.workOrderId}:${r.opNo}`;
@@ -32,7 +37,7 @@ export function prepQueue(rows = [], today) {
         let level, waitDays = null;
         if (e.missingTotal === 0) level = 'HAZIR';
         else if (!e.plannedDate) level = 'PLAN_TARIHI_YOK';
-        else { const d = dayDiff(today, e.plannedDate); level = d < 0 ? 'KRITIK' : d <= 2 ? 'YUKSEK' : 'NORMAL'; waitDays = d < 0 ? -d : null; }
+        else { const d = dayDiff(today, e.plannedDate); level = d < 0 ? 'KRITIK' : d <= wd ? 'YUKSEK' : 'NORMAL'; waitDays = d < 0 ? -d : null; }
         const exceptions = [...(e.presetOut ? [`Preset tolerans dışı montaj: ${e.presetOut}`] : []), ...(!e.plannedDate && e.missingTotal ? ['Plan tarihi yok'] : [])];
         return { ...e, level, waitDays, exceptions };
     });

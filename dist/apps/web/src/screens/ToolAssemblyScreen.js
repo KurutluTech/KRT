@@ -1,7 +1,7 @@
 // KMI-022/024/025 — Holder · Takım Montajı · Preset. Karar ve yetki sunucudadır; ekran RPC çağırır ve sunucu hata metnini gösterir.
 // Fiziksel hazır beyanı ancak preset ölçüsü kayıtlı ve toleranstaysa mümkündür; CAM takım ihtiyacı bu ekranda "hazır" sayılmaz.
 import { h, mount } from '../../../../packages/ui/src/h.js';
-import { HOLDER_TYPE_TR, ASM_STATE_TR, PREP_STATE_TR, LEVEL_TR, LIFE_TR, presetVerdict, prepQueue, toolLife, parsePresetCsv, labelModel } from '../../../../packages/domain/src/toolPrep.js';
+import { HOLDER_TYPE_TR, ASM_STATE_TR, PREP_STATE_TR, LEVEL_TR, LIFE_TR, levelText, normWarnDays, presetVerdict, prepQueue, toolLife, parsePresetCsv, labelModel } from '../../../../packages/domain/src/toolPrep.js';
 import { errorText } from '../errorText.js';
 import { toolroomKpi } from '../../../../packages/domain/src/toolroomKpi.js';
 import { presetCapability } from '../../../../packages/domain/src/presetCapability.js';
@@ -28,7 +28,9 @@ export async function renderToolAssemblyScreen(container, api, today = new Date(
     const lastPreset = new Map(); for (const p of presets) if (!lastPreset.has(p.assemblyId)) lastPreset.set(p.assemblyId, p);
     const usedHolder = new Set(asms.map((a) => a.holderId)), usedTool = new Set(asms.map((a) => a.toolId));
     const redraw = () => renderToolAssemblyScreen(container, api, today);
-    const queue = prepQueue(qrows, today);
+    const warn = api.prepWarnDays ? await api.prepWarnDays() : { days: 2, source: 'DEFAULT' };
+    const warnDays = normWarnDays(warn.days);
+    const queue = prepQueue(qrows, today, warnDays);
     const msg = h('div', { class: 'mut', 'data-testid': 'ta-msg' });
     const run = (fn) => async () => { try { msg.className = 'mut'; msg.textContent = 'Kaydediliyor…'; await fn(); await redraw(); } catch (e) { msg.className = 'banner bad'; msg.textContent = errorText(e); } };
     const inp = (ph, tid, extra = {}) => h('input', { placeholder: ph, 'data-testid': tid, ...extra });
@@ -94,7 +96,7 @@ export async function renderToolAssemblyScreen(container, api, today = new Date(
     const lifeRows = tools.map((t) => ({ t, l: toolLife(t) })).filter((x) => x.l.state === 'EXPIRED' || x.l.state === 'SOON').sort((a, b) => b.l.pct - a.l.pct);
     const qCard = (x) => {
         const who = h('select', { 'data-testid': 'ta-q-who' }, h('option', { value: '' }, 'CAM rolü (kişi seçilmedi)'), ...people.map((p) => h('option', { value: p.userId }, p.name))), due = inp('', 'ta-q-due', { type: 'date' });
-        return h('div', { class: 'card', 'data-testid': 'ta-q-row', 'data-level': x.level, style: 'margin:6px 0;padding:8px' }, h('span', { class: x.level === 'HAZIR' ? 'chip' : x.level === 'NORMAL' ? 'chip warn' : 'chip bad' }, LEVEL_TR[x.level]), ` İş emri ${String(x.woId).slice(0, 8)} · OP${x.opNo} · plan ${x.plannedDate ?? '—'}${x.waitDays ? ` · ${x.waitDays} gün gecikti` : ''}`,
+        return h('div', { class: 'card', 'data-testid': 'ta-q-row', 'data-level': x.level, style: 'margin:6px 0;padding:8px' }, h('span', { class: x.level === 'HAZIR' ? 'chip' : x.level === 'NORMAL' ? 'chip warn' : 'chip bad' }, levelText(x.level, warnDays)), ` İş emri ${String(x.woId).slice(0, 8)} · OP${x.opNo} · plan ${x.plannedDate ?? '—'}${x.waitDays ? ` · ${x.waitDays} gün gecikti` : ''}`,
             ...x.items.map((i) => h('div', { class: 'mut' }, `${i.toolType}: ihtiyaç ${i.required} · hazır ${i.ready} · montajlı hazır-değil ${i.pending} · eksik ${i.missing} (${PREP_STATE_TR[i.state] ?? i.state})`)),
             ...x.exceptions.map((t) => h('div', { class: 'mut' }, `⚠ ${t}`)),
             x.level !== 'HAZIR' && x.programId && api.assignTask ? h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' }, who, due, h('button', { type: 'button', 'data-testid': 'ta-q-task', onClick: run(() => api.assignTask({ programId: x.programId, woId: x.woId, assignee: who.value, due: due.value ? `${due.value}T17:00:00+03:00` : null, note: `Takım hazırlığı: ${x.items.filter((i) => i.missing).map((i) => `${i.toolType} ×${i.missing}`).join(', ')}`, requestId: `toolq-${x.woId}-${x.opNo}-${Date.now()}` })) }, 'Takım hazırlık görevi aç')) : null);
@@ -102,6 +104,10 @@ export async function renderToolAssemblyScreen(container, api, today = new Date(
     mount(container, h('div', { class: 'card', 'data-testid': 'ta-root' }, h('h1', {}, 'Holder, Takım Montajı ve Preset'),
         ...(unreadable.length ? [h('div', { class: 'banner warn' }, `Okunamayan kaynak: ${[...new Set(unreadable)].join(', ')} — bu bölümler eksik olabilir (yetki ya da sunucu güncellemesi bekleniyor).`)] : []), msg,
         h('h2', {}, 'Takımhane hazırlık kuyruğu (CAM ihtiyacı ↔ fiziksel hazır)'),
+        (() => {
+            const inpd = h('input', { type: 'number', min: '0', max: '30', step: '1', value: String(warnDays), 'data-testid': 'ta-warn-days', style: 'width:70px' });
+            return h('div', { class: 'mut', 'data-testid': 'ta-warn', style: 'margin:4px 0' }, `Uyarı eşiği: plan tarihine ${warnDays} gün (${warn.source === 'PARAMETER' ? 'yönetici ayarı' : 'varsayılan 2'}). Yalnız görsel uyarıdır; üretimi engellemez; plan tarihi olmayan operasyonda gecikme hesaplanmaz. Değiştir: `, inpd, ' gün ', api.setPrepWarnDays ? h('button', { type: 'button', 'data-testid': 'ta-warn-save', onClick: run(() => api.setPrepWarnDays(inpd.value)) }, 'Eşiği Kaydet') : null, ' (yalnız yetkili yönetici)');
+        })(),
         (() => { const k = toolroomKpi(queue, tools, toolLife); return h('div', { class: 'mut', 'data-testid': 'ta-kpi', style: 'margin:4px 0' }, `PANO · hazır oranı: ${k.readyShare == null ? 'veri yok' : '%' + k.readyShare} · açık operasyon ${k.open} (kritik ${k.byLevel.KRITIK}, yüksek ${k.byLevel.YUKSEK}, plan tarihi yok ${k.noPlanDate}) · eksik takım ${k.missingTotal} · preset dışı ${k.presetOut} · en eski gecikme ${k.oldestWaitDays == null ? '—' : k.oldestWaitDays + ' gün'} · ömrü dolan ${k.toolsExpired}, yaklaşan ${k.toolsSoon}, ömrü tanımsız ${k.toolsUndefined}`); })(),
  h('div', { class: 'mut', 'data-testid': 'ta-q-count' }, `Açık operasyon: ${queue.length} · hazır: ${queue.filter((x) => x.level === 'HAZIR').length} · plan tarihi geçmiş: ${queue.filter((x) => x.level === 'KRITIK').length}`), ...(queue.length ? queue.slice(0, 60).map(qCard) : [h('div', { class: 'mut' }, 'CAM takım ihtiyacı kayıtlı açık operasyon yok (okunamadıysa yukarıdaki uyarıya bakın).')]),
         h('h2', {}, 'Takım ömrü ve değişim uyarısı'), h('div', { class: 'mut', 'data-testid': 'ta-life-count' }, `Ömrü dolan: ${lifeRows.filter((x) => x.l.state === 'EXPIRED').length} · değişimi yakın: ${lifeRows.filter((x) => x.l.state === 'SOON').length} · ömrü tanımsız: ${tools.filter((t) => toolLife(t).state === 'UNDEFINED').length}`),
