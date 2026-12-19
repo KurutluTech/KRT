@@ -103,6 +103,7 @@ export const NAV_TREE = [
             { path: '/makineler', label: 'Makineler', icon: 'factory' },
             { path: '/makine-ekle', label: 'Yeni makine ekle', icon: 'plus' },
             { path: '/bakim', label: 'Bakım', icon: 'wrench' },
+            { path: '/bakim-depo', label: 'Bakım Deposu', icon: 'box' },
         ] },
     { id: 'wh', short: 'Depo', title: 'DEPO & STOK', icon: 'box', items: [
             { path: '/depo', label: 'Depo / Stok', icon: 'box' },

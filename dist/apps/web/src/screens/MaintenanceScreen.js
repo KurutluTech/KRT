@@ -14,6 +14,7 @@ import { createNotePanel } from '../faultMemory.js';
 import { stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { createMaintenancePlanPanel } from './maintenancePlanPanel.js';
 import { createCoolantOverview } from '../routineCare.js';
+import { createSpareSummary, createTicketParts } from '../spareStore.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
@@ -153,6 +154,12 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             d.append(createPhotoPanel({ api: deps.photos, ticketId: t.id, status: t.status })); });
         return d;
     }
+    function partsFold(t) {
+        const d = h('details', { 'data-testid': 'ticket-parts', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Kullanılan parçalar'));
+        d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
+            d.append(createTicketParts({ api: deps.spares, ticketId: t.id }).el); });
+        return d;
+    }
     function noteFold(t) {
         const d = h('details', { 'data-testid': 'ticket-note', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Çözüm notu ve eski çözümler'));
         d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1) {
@@ -254,6 +261,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                     }))),
             deps.api.calendar ? createMaintenancePlanPanel({ api: deps.api, machines }) : null,
             deps.api.coolantStatus ? createCoolantOverview({ api: deps.api }) : null,
+            deps.spares ? createSpareSummary({ api: deps.spares }) : null,
             h("div", { class: "panel", "data-testid": "tickets-table" },
                 h("h2", null, "Bak\u0131m kay\u0131tlar\u0131"),
                 h("div", { "data-testid": "tickets-tbody" },
@@ -269,7 +277,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                             h("span", { class: "mut grow", "data-testid": "ticket-reason" }, t.reason),
                             h("span", { class: "mut", "data-testid": "ticket-created", style: "font-size:12px" }, formatStamp(t.createdAt)),
                             h("a", { href: passportHref('MAINTENANCE_TICKET', t.id), "data-testid": "ticket-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none;font-size:12px" }, "Pasaport \u2192"),
-                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.notes ? noteFold(t) : null, deps.photos ? photoFold(t) : null));
+                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.notes ? noteFold(t) : null, deps.spares ? partsFold(t) : null, deps.photos ? photoFold(t) : null));
                     })))))));
     mount(container, screen);
 }

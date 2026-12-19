@@ -16,7 +16,12 @@ export function scanTarget(search) {
     const nfc = q.get('k') === 'nfc';
     q.delete('k');
     const rest = q.toString();
-    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : `#/tara?kod=${encodeURIComponent(raw)}`;
+    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : binFromScan(raw) ? binHref(binFromScan(raw)) : `#/tara?kod=${encodeURIComponent(raw)}`;
     return { hash, search: rest ? `?${rest}` : '' };
 }
+// r51 · bakım deposu raf etiketi: KMI:RAF:A-03 (barkodu RAF-A-03). Yalnız raf kodu; yetki vermez.
+export const normBin = (v) => { const b = String(v ?? '').trim().toUpperCase().replace(/\s+/g, '-'); return /^[A-Z0-9-]{1,20}$/.test(b) ? b : null; };
+export const binPayload = (bin) => `KMI:RAF:${bin}`;
+export const binHref = (bin) => `#/bakim-depo?raf=${encodeURIComponent(bin)}`;
+export const binFromScan = (raw) => { const m = /^(?:KMI:RAF:|RAF-)(.+)$/.exec(String(raw ?? '').trim()); return m ? normBin(m[1]) : null; };
 export const stationHref = (codeOrId, via) => `#/tezgah?kod=${encodeURIComponent(codeOrId)}${via ? `&okut=${via}` : ''}`;

@@ -3,7 +3,7 @@
 // where the device supports it (physical phone camera: NOT_VERIFIED in this sandbox).
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { parseScan, unwrapScanLink } from '../../../../packages/domain/src/scan.js';
-import { stationHref } from '../../../../packages/domain/src/stationLink.js';
+import { binFromScan, binHref, stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { taskIdFromQr } from '../../../../packages/domain/src/taskWorkspace.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { canOpenPassport, passportHref } from '../passport/registry.js';
@@ -30,6 +30,11 @@ export function renderScanScreen(container, api, last, opts = {}) {
         const taskId = taskIdFromQr(unwrapScanLink(raw));
         if (taskId) {
             location.hash = `#/gorevler?t=${encodeURIComponent(taskId)}&via=qr`;
+            return;
+        }
+        const bin = binFromScan(unwrapScanLink(raw)); // r51: raf etiketi o rafın parçalarını açar
+        if (bin) {
+            location.hash = binHref(bin);
             return;
         }
         const parsed = parseScan(raw);

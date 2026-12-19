@@ -67,6 +67,8 @@ export const OPEN_RULES = {
     '/mamul-depo': { any: ['WAREHOUSE_RECORD', 'SHIPMENT_MANAGE', 'MANAGEMENT_VIEW', 'QUALITY_HOLD_OPEN', 'OPERATION_QC_RECORD'] },
     // r40 koli/palet: sunucu (ship_packing_overview / ship_package_*) aynı yetkiyi ayrıca denetler.
     '/paketleme': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'WAREHOUSE_RECORD', 'MANAGEMENT_VIEW'] },
+    // r51 bakım deposu: sunucu (spare_overview) yalnız-operatöre kapalıdır; yazma MAINTENANCE_TEST_RELEASE ister.
+    '/bakim-depo': { any: ['MAINTENANCE_TEST_RELEASE', 'PURCHASE_ORDER_MANAGE', 'WAREHOUSE_RECORD'], roles: ['ADMIN', 'MANAGEMENT', 'MAINTENANCE'] },
     '/satinalma': { any: ['PURCHASE_ORDER_MANAGE', 'PURCHASING_APPROVE', 'WAREHOUSE_RECORD'] },
 };
 /**
@@ -87,7 +89,7 @@ export function withServerDecisions(base, rows) {
     return { ...base, viewGranted: granted, viewDenied: denied, matrixLoaded: true };
 }
 /** r47 (Ender, 19.12.2026): yalnız BAKIM rolü olan kişi şimdilik yalnız bakım ekranlarını görür. Kamera kendi kuralıyla (Ender'in vereceği izin) açılır. Yalnız gezinme; yetkiyi sunucu verir. */
-export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar'];
+export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/bakim-depo', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar'];
 export const isMaintenanceOnly = (a) => !a?.owner && (a?.roles ?? []).length > 0 && a.roles.every((r) => r === 'MAINTENANCE');
 export function canOpen(path, a) {
     if (isMaintenanceOnly(a) && !MAINTENANCE_ONLY_PATHS.includes(path))

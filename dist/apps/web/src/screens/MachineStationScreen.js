@@ -11,6 +11,7 @@ import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
+import { createTicketParts, stockPill } from '../spareStore.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
 import { fromBase64, showFile } from '../kx.js';
@@ -103,6 +104,13 @@ export async function renderMachineStationScreen(container, api, opts) {
         return h('div', { class: 'panel frm', 'data-testid': 'station-form' }, h('h2', {}, 'Bor yağı ölçümü'), fld('Refraktometre okuması (Brix %)', brix), fld('pH (isteğe bağlı)', ph), fld('Eklenen miktar, litre (isteğe bağlı)', refill), fld('Not', note),
             btn('st-cool-save', 'okb', 'Ölçümü kaydet', run(async () => api.coolantAdd(d.machine.id, { brix: num(brix, 'Refraktometre okuması', true), ph: num(ph, 'pH'), refill: num(refill, 'Eklenen miktar'), note: note.value.trim() || null }), 'Bor yağı ölçümü kaydedildi.')));
     }
+    const partsOpen = new Set(); // sayfa yeniden çizilince açık kalan bölüm kapanmasın
+    function partsFold(t) {
+        const el = h('details', { 'data-testid': 'st-used', ...(partsOpen.has(t.id) ? { open: 'open' } : {}) }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Kullanılan parçalar'));
+        el.addEventListener('toggle', () => { el.open ? partsOpen.add(t.id) : partsOpen.delete(t.id); });
+        lazy(el, async () => { el.append(createTicketParts({ api, ticketId: t.id }).el); });
+        return el;
+    }
     function ticketRow(t) {
         const st = TICKET_TR[t.status] ?? [t.status, ''], sv = SEV_TR[t.severity] ?? [t.severity, ''];
         const acts = [];
@@ -123,7 +131,7 @@ export async function renderMachineStationScreen(container, api, opts) {
                     btn('st-fail', 'danger', 'Test KALDI', run(step(() => api.recordTestResult(t.id, 'FAIL', tn.value.trim())), 'Test kaldı; kayıt onarıma döndü.')));
             }
         }
-        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
+        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), partsFold(t), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
     }
     function planRow(p) {
         const [tx, tone] = p.state === 'OVERDUE' ? ['Gecikti', 'bad'] : p.state === 'DUE_SOON' ? ['Yaklaştı', 'warn'] : ['Günü gelmedi', ''];
@@ -156,7 +164,7 @@ export async function renderMachineStationScreen(container, api, opts) {
                 if (my !== seq)
                     return;
                 out.replaceChildren(h('div', { class: 'mut', 'data-testid': 'st-part-total' }, r.total ? `${r.total} parça${r.rows.length < r.total ? ` · ilk ${r.rows.length} gösteriliyor, aramayı daraltın` : ''}` : q.value.trim() ? 'Aramaya uyan parça yok.' : 'Bu tezgâhın parça listesi henüz girilmedi.'),
-                    ...r.rows.map((p) => h('div', { class: 'row', 'data-testid': 'st-part' }, h('div', { class: 'ln' }, h('b', {}, p.name), p.critical ? pill('Kritik yedek', 'bad') : null, p.partNo ? h('code', { style: 'color:#f5d98a;font-size:14px;user-select:all' }, p.partNo) : null, p.qty !== null ? pill(`${String(Number(p.qty)).replace('.', ',')} adet`) : null, canPart() ? btn('st-part-edit', 'ghost', 'Düzenle', () => edit(p)) : null), h('div', { class: 'mut' }, [p.groupName, p.position && `Konum ${p.position}`, p.brand, p.note].filter(Boolean).join(' · ')))));
+                    ...r.rows.map((p) => h('div', { class: 'row', 'data-testid': 'st-part' }, h('div', { class: 'ln' }, h('b', {}, p.name), p.critical ? pill('Kritik yedek', 'bad') : null, stockPill(p.spare), p.partNo ? h('code', { style: 'color:#f5d98a;font-size:14px;user-select:all' }, p.partNo) : null, p.qty !== null ? pill(`${String(Number(p.qty)).replace('.', ',')} adet`) : null, canPart() ? btn('st-part-edit', 'ghost', 'Düzenle', () => edit(p)) : null, canPart() && !p.spare && p.partNo ? h('a', { class: 'btn ghost', 'data-testid': 'st-part-depot', href: `#/bakim-depo?ad=${encodeURIComponent(p.name)}&no=${encodeURIComponent(p.partNo)}` }, 'Depo kartı aç') : null), h('div', { class: 'mut' }, [p.groupName, p.position && `Konum ${p.position}`, p.brand, p.note].filter(Boolean).join(' · ')))));
             }
             catch (e) {
                 if (my === seq)

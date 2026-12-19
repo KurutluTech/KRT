@@ -225,7 +225,8 @@ import { IDLE_LIMIT_MS, deviceProfile, idleGuardApplies, resolveDeviceMode } fro
 import { rememberProduct } from './lastProduct.js';
 import { REMEMBER_DAYS, adoptRemembered, forget, readRemembered, startRemember, tokenAlive, updateRemembered } from './rememberSession.js';
 import { scanTarget } from '../../../packages/domain/src/stationLink.js';
-import { createStationApi, noteApi, photoApi } from './stationApi.js';
+import { createStationApi, noteApi, photoApi, spareApi } from './stationApi.js';
+import { renderSpareDepotScreen } from './screens/SpareDepotScreen.js';
 import { renderMachineStationScreen } from './screens/MachineStationScreen.js';
 import { renderMachineLabelsScreen } from './screens/MachineLabelsScreen.js';
 import { NAV_TREE, NAV_ITEM_BY_PATH, breadcrumbOf, trTitle, NAV_STATE_KEY, iconSvg, isOperatorOnly, nextNavState, readNavState, simpleNav, visibleNav, visibleGates, gateOfPath, gateOfWorkspace } from './nav.js';
@@ -417,9 +418,10 @@ export const ROUTES = [
     },
     { path: '/giris-cikislarim', label: 'Giriş-çıkışlarım', group: 'Saha', inMenu: true, render: (el, c, s) => renderMyAttendanceScreen(el, createGeckoApi(c, s), { today: istanbulToday() }) },
     { path: '/rozetlerim', label: 'Rozetlerim', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderBadgesScreen(el, createBadgesApi(c, s), { personnelId: q.get('kisi') }) },
-    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), photos: photoApi(c, s), notes: noteApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
+    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), photos: photoApi(c, s), notes: noteApi(c, s), spares: spareApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
     { path: '/kalite', label: 'Kalite Masası (karar kuyruğu)', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => renderQualityDesk(el, createQualityDeskApi(c, s), { can: (x) => a.actions.includes(x), initialKind: q.get('k') }) },
     { path: '/sevkiyat', label: 'Sevkiyat / Lojistik', group: 'Saha', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'SEVKIYAT') },
+    { path: '/bakim-depo', label: 'Bakım Deposu (yedek parça)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderSpareDepotScreen(el, spareApi(c, s), { bin: q?.get('raf') ?? null, query: q?.get('ara') ?? '', create: q?.get('ad') ? { name: q.get('ad'), partNo: q.get('no') } : null }) },
     { path: '/depo', label: 'Depo / Stok / Malzeme', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'DEPO') },
     { path: '/mamul-depo', label: 'Bitmiş Ürün Deposu', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderFgWarehouseScreen(el, createFgWarehouseApi(c, s)) },
     { path: '/paketleme', label: 'Paketleme istasyonu (koli / palet)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderShipPackingScreen(el, createShipPackingApi(c, s), { shipId: q.get('sevk') }) },

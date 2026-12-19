@@ -8,6 +8,7 @@ export function createStationApi(client, session) {
     return {
         ...photoApi(client, session),
         ...noteApi(client, session),
+        ...spareApi(client, session),
         station: (code) => rpc('machine_station', { p_code: code }),
         logScan: (code, source) => s.record(`KMI:MACHINE:${code}`, 'MACHINE', code, source, `ui-tez-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
         reportFault: (machineId, reason, severity) => rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }),
@@ -28,6 +29,20 @@ export function noteApi(client, session) {
         note: (ticketId) => rpc('maintenance_note_get', { p_ticket: ticketId }),
         noteSave: (ticketId, version, p) => rpc('maintenance_note_save', { p_ticket: ticketId, p_version: version, p }),
         memory: (machineId, query, exclude) => rpc('fault_memory', { p_machine: machineId, p_query: query, p_exclude: exclude }),
+    };
+}
+/** Bakım deposu (r51). Eldeki adet yalnız giriş, çıkış, sayım ve geri alma ile değişir. */
+export function spareApi(client, session) {
+    const rpc = (fn, args) => client.rpc(fn, args, session);
+    return {
+        spares: (query, bin, low, limit) => rpc('spare_overview', { p_query: query, p_bin: bin, p_low: low, p_limit: limit }),
+        spareHistory: (itemId, ticketId) => rpc('spare_history', { p_item: itemId, p_ticket: ticketId }),
+        spareSave: (id, p) => rpc('spare_item_save', { p_id: id, p }),
+        spareImport: (rows) => rpc('spare_items_import', { p_rows: rows }),
+        spareMove: (itemId, kind, qty, machineId, ticketId, note, request) => rpc('spare_move', { p_item: itemId, p_kind: kind, p_qty: qty, p_machine: machineId, p_ticket: ticketId, p_note: note, p_request: request }),
+        spareCount: (itemId, counted, seen, note, request) => rpc('spare_count', { p_item: itemId, p_counted: counted, p_seen: seen, p_note: note, p_request: request }),
+        spareVoid: (moveId, reason) => rpc('spare_move_void', { p_move: moveId, p_reason: reason }),
+        machines: () => client.select('machines', { columns: 'id,code', filters: { archived_at: 'is.null', is_pilot: 'is.false' }, order: 'code.asc' }, session),
     };
 }
 export function photoApi(client, session) {

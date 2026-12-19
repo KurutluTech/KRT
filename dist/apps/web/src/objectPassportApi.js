@@ -7,7 +7,7 @@ import { errorText, isSetupPending } from './errorText.js';
 import { fetchPilotFlags, pilotText, selReal } from './pilotMark.js';
 import { loadMaintenanceTests } from './approvalsInboxApi.js';
 import { buildInbox, rpcCall } from '../../../packages/domain/src/approvalsInbox.js';
-import { photoApi } from './stationApi.js';
+import { photoApi, spareApi } from './stationApi.js';
 import { KINDS, canOpenPassport } from './passport/registry.js';
 import { camRevText } from '../../../packages/domain/src/camRevision.js';
 import { toolWhere } from '../../../packages/domain/src/toolState.js';
@@ -545,6 +545,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
             await client.rpc('create_task', { p_title: input.title, p_description: input.description, p_assignee_user: null, p_assignee_role: input.role, p_starts_at: null, p_due_at: null, p_source_type: src, p_source_id: id, p_requires_evidence: false, p_client_request_id: input.requestId }, session);
         },
         ...photoApi(client, session),
+        ...spareApi(client, session),
         async reportMachineFault(machineId, reason, severity) { await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }, session); },
         // r29: tezgâh mil konisi / azami devir (Makine Pasaportu). Okuma: kayıt yoksa null (UYDURMA YOK); yazma yalnız TOOL_MASTER_CREATE yetkisiyle, sunucuda kapılı.
         async spindleSpec(machineId) { try { return (await sel('machine_spindle_specs', 'machine_id,taper,max_rpm,set_at', { machine_id: `eq.${machineId}` }, undefined, 1))[0] ?? null; } catch { return undefined; } },
