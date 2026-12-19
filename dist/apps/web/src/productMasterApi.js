@@ -6,6 +6,9 @@ export function createProductMasterApi(client, session) {
         // 002 GTİP (r39): isteğe bağlı; biçim/yetki sunucuda (product_gtip_get / product_gtip_set)
         gtip: (id) => rpc('product_gtip_get', { p_product: id }),
         gtipSet: (id, gtip, reason) => rpc('product_gtip_set', { p_product: id, p_gtip: gtip ?? '', p_reason: reason || null }),
+        // 009.V6-02 lojistik kartı (r41): isteğe bağlı; biçim/yetki sunucuda (product_logistics_get / product_logistics_set)
+        logistics: (id) => rpc('product_logistics_get', { p_product: id }),
+        logisticsSet: (id, v, reason) => rpc('product_logistics_set', { p_product: id, p_name_en: v.nameEn ?? null, p_origin: v.origin ?? null, p_net_kg: v.netKg ?? null, p_std_pack: v.stdPack ?? null, p_reason: reason || null }),
         create: (i, rid) => rpc('product_create_full', { p_code: i.code, p_name: i.name, p_customer: i.customerId, p_customer_part_no: i.customerPartNo, p_family: i.family, p_description: i.description, p_material: i.material, p_client_request_id: rid }),
         update: (id, i, reason) => rpc('product_master_update', { p_product: id, p_name: i.name, p_customer: i.customerId, p_customer_part_no: i.customerPartNo, p_family: i.family, p_description: i.description, p_material: i.material, p_status: i.status, p_reason: reason }),
         customers: async () => (await client.select('customers', { columns: 'id,code,name', order: 'name.asc' }, session)),

@@ -3,6 +3,7 @@
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { encodeQr, qrToSvg } from '../../../../packages/ui/src/qr.js';
 import { errorText, isSetupPending } from '../errorText.js';
+import { parseLogisticsForm, logisticsSummary } from '../../../../packages/domain/src/productLogistics.js';
 const CSS = `
 .pm{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:12px;max-width:1100px;margin:0 auto;box-sizing:border-box;color:#e2e8f0}
 .pm h1{color:#fff;font-size:20px;margin:6px 0}.pm h2{color:#fff;font-size:16px;margin:0 0 6px}
@@ -164,7 +165,32 @@ export async function renderProductMasterScreen(container, api, state = {}) {
                             catch (e) { gMsg.className = 'banner bad'; gMsg.textContent = errorText(e); }
                         } }, 'GTİP kaydet'), gMsg)
                         : h('div', { 'data-testid': 'pm-gtip-value', style: 'margin-top:6px;font-weight:700' }, g.gtip ?? '— girilmemiş'));
-                const wg = (card) => gtipCard ? h('div', {}, card, gtipCard) : card;
+                // 009.V6-02 lojistik kartı (r41): İngilizce tanım, menşe, net ağırlık, standart koli adedi — zorunlu değil; koli etiketine ve paketlemeye gider.
+                let lg = null, lgErr = null;
+                try { lg = api.logistics ? await api.logistics(id) : null; } catch (e) { lgErr = e; }
+                const lNe = h('input', { type: 'text', 'data-testid': 'pm-logi-name-en', value: lg?.nameEn ?? '', placeholder: 'ör. Barrel housing', maxlength: '200' });
+                const lOr = h('input', { type: 'text', 'data-testid': 'pm-logi-origin', value: lg?.originCountry ?? '', placeholder: 'TR', maxlength: '2', style: 'max-width:90px;text-transform:uppercase' });
+                const lKg = h('input', { type: 'text', 'data-testid': 'pm-logi-net', value: lg?.netWeightKg ?? '', placeholder: 'ör. 1,25', inputmode: 'decimal', style: 'max-width:130px' });
+                const lSp = h('input', { type: 'text', 'data-testid': 'pm-logi-pack', value: lg?.stdPackQty ?? '', placeholder: 'ör. 50', inputmode: 'numeric', style: 'max-width:130px' });
+                const lWhy = h('input', { type: 'text', 'data-testid': 'pm-logi-why', placeholder: 'Gerekçe (isteğe bağlı)' });
+                const lMsg = h('span', { class: 'mut', 'data-testid': 'pm-logi-msg' });
+                const logiCard = lgErr ? h('div', { class: 'card', 'data-testid': 'pm-logi' }, h('h2', {}, 'Lojistik kartı'), h('div', { class: 'mut', 'data-testid': 'pm-logi-error' }, errorText(lgErr)))
+                    : !lg ? null
+                    : !lg.hasMaster ? h('div', { class: 'card', 'data-testid': 'pm-logi' }, h('h2', {}, 'Lojistik kartı'), h('div', { class: 'mut' }, 'Bu ürünün master kaydı yok; lojistik bilgisi girilemez.'))
+                    : h('div', { class: 'card', 'data-testid': 'pm-logi' }, h('h2', {}, 'Lojistik kartı (sevkiyat / gümrük)'), h('div', { class: 'mut' }, 'Zorunlu değil. Doldurulan bilgiler koli etiketine (menşe, net ağırlık, İngilizce ad) ve paketleme istasyonuna (standart koli adedi önerisi) gider. Boş bırakılan alan silinir.'),
+                        lg.canEdit ? h('div', {}, h('div', { class: 'grid' }, h('div', {}, h('label', {}, 'İngilizce tanım'), lNe), h('div', {}, h('label', {}, 'Menşe ülke (2 harf)'), lOr), h('div', {}, h('label', {}, 'Net ağırlık / adet (kg)'), lKg), h('div', {}, h('label', {}, 'Standart koli adedi'), lSp)),
+                            h('div', { class: 'row', style: 'margin-top:6px' }, lWhy, h('button', { type: 'button', class: 'primary', 'data-testid': 'pm-logi-save', onClick: async () => {
+                                try {
+                                    const v = parseLogisticsForm({ nameEn: lNe.value, origin: lOr.value, netKg: lKg.value, stdPack: lSp.value });
+                                    lMsg.className = 'mut'; lMsg.textContent = 'Kaydediliyor…';
+                                    const r = await api.logisticsSet(id, v, val(lWhy));
+                                    lNe.value = r.nameEn ?? ''; lOr.value = r.originCountry ?? ''; lKg.value = r.netWeightKg ?? ''; lSp.value = r.stdPackQty ?? '';
+                                    lMsg.textContent = r.changed ? 'Kaydedildi.' : 'Değişiklik yok.';
+                                }
+                                catch (e) { lMsg.className = 'banner bad'; lMsg.textContent = errorText(e); }
+                            } }, 'Lojistik kaydet'), lMsg))
+                        : h('div', { class: 'grid', 'data-testid': 'pm-logi-value' }, ...logisticsSummary(lg).map(([k, v]) => ro(k, v))));
+                const wg = (card) => (gtipCard || logiCard) ? h('div', {}, card, gtipCard, logiCard) : card;
                 if (!c.canEdit)
                     return wg(h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu', p.code), ro('Ad', p.name), ro('Aile', p.family), ro('Malzeme', p.material), ro('Açıklama', p.description), ro('Müşteri', p.customerName), ro('Müşteri parça no', p.customerPartNo)), h('div', { class: 'mut' }, 'Düzenleme yetkiniz yok (BOM_RELEASE).')));
                 return wg(h('div', { class: 'card', 'data-testid': 'pm-info' }, h('div', { class: 'grid' }, ro('Ürün kodu (değişmez)', p.code), h('div', {}, h('label', {}, 'Ad'), name), h('div', {}, h('label', {}, 'Müşteri'), cust), h('div', {}, h('label', {}, 'Müşteri parça no'), part), h('div', {}, h('label', {}, 'Aile'), fam), h('div', {}, h('label', {}, 'Malzeme'), mat), h('div', {}, h('label', {}, 'Açıklama'), desc), h('div', {}, h('label', {}, 'Durum'), status)), h('div', { style: 'margin-top:8px' }, why), h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { type: 'button', class: 'primary', 'data-testid': 'pm-f-save', onClick: async () => {

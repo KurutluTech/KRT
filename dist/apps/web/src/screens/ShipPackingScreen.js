@@ -6,6 +6,7 @@ import { h, mount } from '../../../../packages/ui/src/h.js';
 import { encodeQr, qrToSvg } from '../../../../packages/ui/src/qr.js';
 import { encodeCode128B, code128ToSvg } from '../../../../packages/ui/src/code128.js';
 import { KIND_TR, packingGapText, scanResult, normalizeDims, packagingRef, lineProgress, packingTotals, packageActions, labelRows, newRequestId } from '../../../../packages/domain/src/shipPacking.js';
+import { packSuggestion } from '../../../../packages/domain/src/productLogistics.js';
 import { errorText } from '../errorText.js';
 const short = (id) => String(id ?? '').slice(0, 8);
 const PRINT_CSS = `@media print { body * { visibility: hidden !important; } .pk-print, .pk-print * { visibility: visible !important; } .pk-print { position: absolute; left: 0; top: 0; } }
@@ -83,11 +84,13 @@ export async function renderShipPackingScreen(container, api, opts = {}) {
     };
     scanIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); void doScan(); } });
     const gapTxt = packingGapText(d.gap);
+    const sugg = packSuggestion(tot.qty - tot.packed, d.stdPackQty);
     const ref = packagingRef(pkgs);
     mount(container, h('div', { class: 'card', 'data-testid': 'pk-root' }, h('style', {}, PRINT_CSS),
         h('h1', {}, 'Paketleme istasyonu (koli / palet)'), h('a', { href: '#/paketleme', class: 'mut' }, '← Açık sevkiyatlar'),
         h('div', { 'data-testid': 'pk-head' }, h('b', {}, `Sevkiyat ${short(s.id)}`), ` · ${s.status ?? '—'} · irsaliye ${s.deliveryNoteNo ?? '—'}`),
         h('div', { class: 'mut', 'data-testid': 'pk-totals' }, `Sevkiyat ${tot.qty} adet · kolilerde ${tot.packed} · ${tot.koli} koli, ${tot.palet} palet · etiketli ${tot.printed} · okutulan ${tot.scanned}`),
+        sugg ? h('div', { class: 'mut', 'data-testid': 'pk-std-pack' }, `Standart koli ${d.stdPackQty} adet (ürün lojistik kartı). Kalan ${sugg.text}.`) : null,
         locked ? h('div', { class: 'banner warn', 'data-testid': 'pk-locked' }, d.ready ? 'Hazırlık kaydı alındı: paketleme kilitli. Değişiklik için hazırlık kaydını gerekçeyle geri alın.' : `Sevkiyat ${s.status}: paketleme değiştirilemez.`) : null,
         pkgs.length ? h('div', { class: gapTxt ? 'banner warn' : 'banner ok', 'data-testid': 'pk-gap' }, gapTxt ?? 'Paketleme tamam: tüm adet kolilerde, etiketler basıldı ve okutuldu. Hazırlık kaydı alınabilir.') : h('div', { class: 'mut', 'data-testid': 'pk-gap' }, 'Bu sevkiyatta koli/palet açılmadı. Açılırsa hazırlık kaydı ancak paketleme tamamlanınca alınır.'),
         ref ? h('div', { class: 'mut', 'data-testid': 'pk-ref' }, `Hazırlık kaydında paket bilgisi: ${ref}`) : null,

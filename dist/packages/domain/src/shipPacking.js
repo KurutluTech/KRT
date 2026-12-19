@@ -67,6 +67,8 @@ export function labelRows(d) {
         ['Revizyon', d.revision], ['Lot', lots], ['Miktar', `${d.qty} ${d.unit ?? 'adet'}`],
         [KIND_TR[d.kind] ?? d.kind, `${d.seqNo} / ${d.seqOf}${d.kind === 'PALET' ? ` · ${d.childCount} koli` : ''}`],
         ['Brüt', d.grossKg != null ? `${d.grossKg} kg` : '—'], ['Ölçü', d.dimsCm ? `${d.dimsCm} cm` : '—'], ['İrsaliye', d.deliveryNoteNo ?? '—'],
+        // r41 lojistik kartı: yalnız girilmişse basılır
+        ...(d.nameEn ? [['Description', d.nameEn]] : []), ...(d.originCountry ? [['Menşe / Origin', d.originCountry]] : []), ...(d.netTotalKg != null ? [['Net', `${Number(d.netTotalKg)} kg`]] : []),
     ];
 }
 export function newRequestId() {
