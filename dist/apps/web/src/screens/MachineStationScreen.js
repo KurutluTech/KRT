@@ -10,6 +10,7 @@ import { machinePayload, scanUrl, stationHref } from '../../../../packages/domai
 import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
+import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
 import { fromBase64, showFile } from '../kx.js';
@@ -130,9 +131,10 @@ export async function renderMachineStationScreen(container, api, opts) {
         if (canPart())
             host.append(btn('st-plan-open', 'ghost', 'Yapıldı', () => {
                 const note = h('input', { type: 'text', 'data-testid': 'st-plan-note', placeholder: 'Ne yapıldı? (en az 5 karakter)' });
-                host.replaceChildren(note, btn('st-plan-done', 'okb', 'Bugün yapıldı olarak kaydet', run(() => api.planDone(p.id, d.today, note.value.trim()), 'Bakım kaydedildi; sonraki tarih yenilendi.')));
+                const pics = createPhotoPicker({ required: !!p.requiresPhoto });
+                host.replaceChildren(note, pics.el, btn('st-plan-done', 'okb', 'Bugün yapıldı olarak kaydet', run(async () => api.planDone(p.id, d.today, note.value.trim(), ...pics.args()), 'Bakım kaydedildi; sonraki tarih yenilendi.')));
             }));
-        return h('div', { class: 'row', 'data-testid': 'st-plan', 'data-state': p.state }, h('div', { class: 'ln' }, h('b', {}, p.title), pill(tx, tone), h('span', { class: 'mut' }, `Tarihi ${dateTr(p.nextDue)} · ${p.intervalDays} günde bir${p.lastDone ? ` · son ${dateTr(p.lastDone)}` : ''}`)), host);
+        return h('div', { class: 'row', 'data-testid': 'st-plan', 'data-state': p.state }, h('div', { class: 'ln' }, h('b', {}, p.title), pill(tx, tone), h('span', { class: 'mut' }, `Tarihi ${dateTr(p.nextDue)} · ${p.intervalDays} günde bir${p.lastDone ? ` · son ${dateTr(p.lastDone)}` : ''}`)), instructionBox(p.instruction), host, p.lastDone ? createPlanHistory({ api, planId: p.id }) : null);
     }
     function coolRow(c) {
         const host = h('span', {});
@@ -214,6 +216,11 @@ export async function renderMachineStationScreen(container, api, opts) {
         if (el.hasAttribute('open'))
             go();
     }
+    function coolantPanel() {
+        const last = d.coolant?.[0], sum = h('span', {}, `Bor yağı${last ? ` · son Brix ${String(last.brix).replace('.', ',')}` : ''}`), warn = h('span', { 'data-testid': 'st-cool-warn' });
+        const st = createCoolantStatus({ api, machineId: d.machine.id, onState: (n) => { const w = n.filter(([, t]) => t !== 'ok'); warn.replaceChildren(...w.slice(0, 1).map(([t, c]) => pill(t, c))); } });
+        return h('details', { class: 'panel', 'data-testid': 'station-coolant' }, h('summary', {}, sum, warn), st.el, ...((d.coolant ?? []).length ? d.coolant.map(coolRow) : [empty('Ölçüm girilmemiş.')]));
+    }
     function historyPanel(open) {
         const host = h('div', {});
         const el = panel('station-history', 'Arıza hafızası: eski arızalar ve çözümleri', open, host);
@@ -271,7 +278,7 @@ export async function renderMachineStationScreen(container, api, opts) {
             panel('station-plans', `Rutin bakım${late ? ` · ${late} iş bekliyor` : ''}`, late > 0, ...((d.plans ?? []).length ? d.plans.map(planRow) : [empty('Bu tezgâh için bakım planı girilmemiş.')])),
             partsPanel(),
             historyPanel(!openT.length && (d.history ?? []).length > 0),
-            panel('station-coolant', `Bor yağı${d.coolant?.length ? ` · son Brix ${String(d.coolant[0].brix).replace('.', ',')}` : ''}`, false, ...((d.coolant ?? []).length ? d.coolant.map(coolRow) : [empty('Ölçüm girilmemiş.')])),
+            coolantPanel(),
             docsPanel(),
             (d.work ?? []).length ? panel('station-work', 'Şu anki iş', false, ...d.work.map((w) => h('div', { class: 'row' }, h('b', {}, w.product ?? `İş emri ${w.id.slice(0, 8)}`), h('span', { class: 'mut' }, `${w.qtyProduced ?? 0} / ${w.qtyPlanned} adet`)))) : '',
             canPart() ? labelPanel() : '');

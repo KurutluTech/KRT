@@ -13,6 +13,7 @@ import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createNotePanel } from '../faultMemory.js';
 import { stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { createMaintenancePlanPanel } from './maintenancePlanPanel.js';
+import { createCoolantOverview } from '../routineCare.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
@@ -252,6 +253,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                                 moreActions(m, el))));
                     }))),
             deps.api.calendar ? createMaintenancePlanPanel({ api: deps.api, machines }) : null,
+            deps.api.coolantStatus ? createCoolantOverview({ api: deps.api }) : null,
             h("div", { class: "panel", "data-testid": "tickets-table" },
                 h("h2", null, "Bak\u0131m kay\u0131tlar\u0131"),
                 h("div", { "data-testid": "tickets-tbody" },

@@ -30,8 +30,12 @@ export function createMaintenanceApi(client, session) {
         },
         calendar: () => client.rpc('maintenance_calendar', {}, session),
         reliability: (days) => client.rpc('maintenance_reliability', { p_days: days }, session),
-        planSave: (p) => client.rpc('maintenance_plan_save', { p_id: p.id, p_machine: p.machineId, p_title: p.title, p_interval_days: p.intervalDays, p_next_due: p.nextDue, p_warn_days: p.warnDays, p_active: p.active }, session),
-        planDone: (id, doneOn, note) => client.rpc('maintenance_plan_done', { p_plan: id, p_done_on: doneOn, p_note: note }, session),
+        planSave: (p) => client.rpc('maintenance_plan_set', { p_id: p.id, p_machine: p.machineId, p_title: p.title, p_interval_days: p.intervalDays, p_next_due: p.nextDue, p_warn_days: p.warnDays, p_active: p.active, p_requires_photo: p.requiresPhoto ?? true, p_instruction: p.instruction || null }, session),
+        planDone: (id, doneOn, note, photos = []) => client.rpc('maintenance_plan_complete', { p_plan: id, p_done_on: doneOn, p_note: note, p_photos: photos }, session),
+        planHistory: (id) => client.rpc('maintenance_plan_history', { p_plan: id }, session),
+        planPhoto: (versionId) => client.rpc('maintenance_plan_photo_content', { p_version: versionId }, session),
+        coolantStatus: (machineId) => client.rpc('coolant_status', { p_machine: machineId }, session),
+        coolantLimits: (machineId, p) => client.rpc('coolant_limits_save', { p_machine: machineId, p }, session),
         async recordTestResult(ticketId, result, notes) {
             await client.rpc('record_maintenance_test_result', { p_ticket_id: ticketId, p_result: result, p_notes: notes }, session);
         },

@@ -11,7 +11,7 @@ export function createStationApi(client, session) {
         station: (code) => rpc('machine_station', { p_code: code }),
         logScan: (code, source) => s.record(`KMI:MACHINE:${code}`, 'MACHINE', code, source, `ui-tez-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
         reportFault: (machineId, reason, severity) => rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }),
-        transitionTicket: m.transitionTicket, recordTestResult: m.recordTestResult, returnToService: m.returnToService, planDone: m.planDone,
+        transitionTicket: m.transitionTicket, recordTestResult: m.recordTestResult, returnToService: m.returnToService, planDone: m.planDone, planHistory: m.planHistory, planPhoto: m.planPhoto, coolantStatus: m.coolantStatus, coolantLimits: m.coolantLimits,
         coolantAdd: (machineId, v) => rpc('machine_coolant_add', { p_machine: machineId, p_brix: v.brix, p_ph: v.ph, p_refill_liters: v.refill, p_note: v.note }),
         coolantVoid: (id, reason) => rpc('machine_coolant_void', { p_id: id, p_reason: reason }),
         parts: (machineId, query, limit = 50) => rpc('machine_parts_list', { p_machine: machineId, p_query: query || null, p_limit: limit }),

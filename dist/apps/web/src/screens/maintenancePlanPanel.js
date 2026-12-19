@@ -1,6 +1,7 @@
 // MASTER 051 — Bakım ekranındaki "Planlı bakım takvimi" ve "Arıza ve onarım süreleri" panelleri. Ekranın kalanından bağımsız yüklenir: hata olursa yalnız bu panel hata gösterir.
 import { h } from '../../../../packages/ui/src/h.js';
 import { errorText } from '../errorText.js';
+import { createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { PLAN_STATE_TR, parsePlanForm, dueText, planAlert, metricText, dateTr } from '../../../../packages/domain/src/maintenancePlan.js';
 
 export function createMaintenancePlanPanel({ api, machines }) {
@@ -34,18 +35,22 @@ export function createMaintenancePlanPanel({ api, machines }) {
         const i = h('input', { type: 'number', min: '1', max: '1825', value: String(p?.intervalDays ?? 90), 'data-testid': 'plan-interval' });
         const n = h('input', { type: 'date', value: p?.nextDue ?? cal.today, 'data-testid': 'plan-next' });
         const w = h('input', { type: 'number', min: '0', max: '90', value: String(p?.warnDays ?? 7), 'data-testid': 'plan-warn' });
+        const ph = h('input', { type: 'checkbox', checked: p?.requiresPhoto ?? true, style: 'width:22px;min-height:22px', 'data-testid': 'plan-photo' });
+        const ins = h('textarea', { rows: '3', maxlength: '2000', placeholder: 'Adım adım yapılacaklar (isteğe bağlı)', style: 'width:100%;padding:10px', 'data-testid': 'plan-instruction' });
+        ins.value = p?.instruction ?? '';
         const save = (active) => run(async () => {
             const v = parsePlanForm({ title: t.value, intervalDays: i.value, warnDays: w.value, nextDue: n.value });
-            await api.planSave({ id: p?.id ?? null, machineId: p?.machineId ?? m.value, ...v, active });
+            await api.planSave({ id: p?.id ?? null, machineId: p?.machineId ?? m.value, ...v, active, requiresPhoto: ph.checked, instruction: ins.value.trim() || null });
         }, active ? 'Bakım planı kaydedildi.' : 'Bakım planı kapatıldı; geçmişi durur.');
-        return h('div', { class: 'item', 'data-testid': 'plan-form', style: ROW }, fld('Makine', m), fld('Yapılacak bakım', t), fld('Kaç günde bir', i), fld('Sonraki tarih', n), fld('Kaç gün önce uyarsın', w),
+        return h('div', { class: 'item', 'data-testid': 'plan-form', style: ROW }, fld('Makine', m), fld('Yapılacak bakım', t), fld('Kaç günde bir', i), fld('Sonraki tarih', n), fld('Kaç gün önce uyarsın', w), h('label', { style: 'display:flex;gap:6px;align-items:center;min-height:44px' }, ph, 'Fotoğrafla kapatılsın'), h('div', { style: 'flex-basis:100%' }, fld('Yapılacaklar', ins)),
             btn('plan-save', 'Kaydet', () => void save(true), 'primary'), p?.active ? btn('plan-close', 'Planı kapat', () => void save(false), 'danger') : null, btn('plan-cancel', 'Vazgeç', () => show(null)));
     }
     function doneForm(p) {
         const d = h('input', { type: 'date', value: cal.today, max: cal.today, 'data-testid': 'plan-done-on' });
         const n = h('input', { maxlength: '300', placeholder: 'Ne yapıldı? (zorunlu)', style: 'min-width:240px', 'data-testid': 'plan-done-note' });
-        return h('div', { class: 'item', 'data-testid': 'plan-done-form', style: ROW }, fld('Yapıldığı gün', d), fld('Not', n),
-            btn('plan-done-save', 'Yapıldı olarak kaydet', () => void run(() => api.planDone(p.id, d.value, n.value.trim()), 'Bakım yapıldı olarak kaydedildi; sonraki tarih hesaplandı.'), 'okb'), btn('plan-cancel', 'Vazgeç', () => show(null)));
+        const pics = createPhotoPicker({ required: !!p.requiresPhoto });
+        return h('div', { class: 'item', 'data-testid': 'plan-done-form', style: ROW }, instructionBox(p.instruction), fld('Yapıldığı gün', d), fld('Not', n), pics.el,
+            btn('plan-done-save', 'Yapıldı olarak kaydet', () => void run(async () => api.planDone(p.id, d.value, n.value.trim(), ...pics.args()), 'Bakım yapıldı olarak kaydedildi; sonraki tarih hesaplandı.'), 'okb'), btn('plan-cancel', 'Vazgeç', () => show(null)));
     }
     function row(p) {
         const s = PLAN_STATE_TR[p.state] ?? [p.state, ''];
@@ -55,7 +60,7 @@ export function createMaintenancePlanPanel({ api, machines }) {
                 h('span', { 'data-testid': 'plan-due' }, p.state === 'PASSIVE' ? dueText(p) : `${dateTr(p.nextDue)} · ${dueText(p)}`),
                 h('span', { class: 'mut', style: 'font-size:12px' }, `${p.intervalDays} günde bir · son: ${dateTr(p.lastDone)}`),
                 cal.canEdit && p.active ? btn('plan-done', 'Yapıldı', () => show({ kind: 'done', id: p.id }), 'okb') : null,
-                cal.canEdit ? btn('plan-edit', 'Düzenle', () => show({ kind: 'edit', id: p.id })) : null),
+                cal.canEdit ? btn('plan-edit', 'Düzenle', () => show({ kind: 'edit', id: p.id })) : null, p.lastDone && api.planHistory ? createPlanHistory({ api, planId: p.id }) : null),
             open?.id === p.id ? (open.kind === 'done' ? doneForm(p) : planForm(p)) : null);
     }
     function planBody() {
