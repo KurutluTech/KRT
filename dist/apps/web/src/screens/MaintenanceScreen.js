@@ -8,6 +8,7 @@ import { DS_CSS } from '../ds.js';
 import { formatStamp } from '../../../../packages/domain/src/temporal.js';
 import { passportHref } from '../passport/registry.js';
 import { machineStateOf, HEADLINE_TR } from '../../../../packages/domain/src/machineState.js';
+import { createMaintenancePlanPanel } from './maintenancePlanPanel.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
@@ -223,6 +224,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                                 mainAction(m, el),
                                 moreActions(m, el))));
                     }))),
+            deps.api.calendar ? createMaintenancePlanPanel({ api: deps.api, machines }) : null,
             h("div", { class: "panel", "data-testid": "tickets-table" },
                 h("h2", null, "Bak\u0131m kay\u0131tlar\u0131"),
                 h("div", { "data-testid": "tickets-tbody" },

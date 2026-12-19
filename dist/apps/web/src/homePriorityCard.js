@@ -24,7 +24,7 @@ export function renderPriorityCard(host, tasks, nowMs = Date.now(), o = {}) {
     const rows = normalizeTasks(tasks, o.reqs);
     const ranked = rankHomeItems(rows, new Date(nowMs)).slice(0, 5);
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const alerts = buildAlerts(tasks, { approvalsPending: o.approvalsPending });
+    const alerts = buildAlerts(tasks, { approvalsPending: o.approvalsPending, maintenance: o.maintenance });
     const fr = freshness(o.loadedAt ?? null, o.sources, nowMs);
     host.replaceChildren(h('section', { class: 'kmi-pulse', 'data-testid': 'home-priority', 'aria-label': 'Önceliklerim' },
         h('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap' }, h('h3', { style: 'margin:0 0 6px;font-size:14px' }, 'Önceliklerim'),

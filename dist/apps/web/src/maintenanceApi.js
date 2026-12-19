@@ -28,6 +28,10 @@ export function createMaintenanceApi(client, session) {
         async transitionTicket(ticketId, toStatus) {
             return client.rpc('transition_maintenance_ticket', { p_ticket_id: ticketId, p_to_status: toStatus }, session);
         },
+        calendar: () => client.rpc('maintenance_calendar', {}, session),
+        reliability: (days) => client.rpc('maintenance_reliability', { p_days: days }, session),
+        planSave: (p) => client.rpc('maintenance_plan_save', { p_id: p.id, p_machine: p.machineId, p_title: p.title, p_interval_days: p.intervalDays, p_next_due: p.nextDue, p_warn_days: p.warnDays, p_active: p.active }, session),
+        planDone: (id, doneOn, note) => client.rpc('maintenance_plan_done', { p_plan: id, p_done_on: doneOn, p_note: note }, session),
         async recordTestResult(ticketId, result, notes) {
             await client.rpc('record_maintenance_test_result', { p_ticket_id: ticketId, p_result: result, p_notes: notes }, session);
         },

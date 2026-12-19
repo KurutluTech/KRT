@@ -116,6 +116,7 @@ import { createDocumentsApi } from './documentsApi.js';
 import { DOCUMENT_ENTITY_TYPES } from '../../../packages/domain/src/documents.js';
 import { renderMaintenanceScreen } from './screens/MaintenanceScreen.js';
 import { createMaintenanceApi } from './maintenanceApi.js';
+import { planAlert } from '../../../packages/domain/src/maintenancePlan.js';
 import { renderObjectPassportScreen } from './screens/ObjectPassportScreen.js';
 import { createObjectPassportApi } from './objectPassportApi.js';
 import { isKind, canonicalHref, LEGACY_TO_CANONICAL } from './passport/registry.js';
@@ -1104,6 +1105,8 @@ export async function startApp(root, opts = {}) {
                 const priHost = h('div', { 'data-testid': 'home-priority-host' });
                 let priReqs = null; // otomatik görev gereksinim ilerlemesi (STE): bir kez okunur, yoksa kart onsuz çalışır
                 void createTaskFloorApi(client, session).requirementOverview().then((rows) => { priReqs = new Map(rows.map((r) => [r.taskId ?? r.task_id, { done: Number(r.satisfied ?? 0), total: Number(r.total ?? 0) }])); if (last) draw(); }).catch(() => { });
+                let maint = null; // 051.06 planlı bakım uyarısı: yalnız bakım yetkilisine; bir kez okunur, yoksa kart onsuz çalışır
+                if (access.actions.includes('MAINTENANCE_TEST_RELEASE')) void createMaintenanceApi(client, session).calendar().then((c) => { maint = planAlert(c?.plans); if (maint && last) draw(); }).catch(() => { });
                 const camBtn = cameraHomeButton(access);
                 host.replaceChildren(...(camBtn ? [camBtn] : []), priHost, showHost, ...(catalog ? [catalog] : []));
                 host.hidden = false;
@@ -1114,7 +1117,7 @@ export async function startApp(root, opts = {}) {
                     if (!last)
                         return;
                     const nowMs = Date.now();
-                    try { renderPriorityCard(priHost, last.tasks, nowMs, { reqs: priReqs, approvalsPending: last.approvalsPending, loadedAt: last.loadedAt, sources: last.sources, onRefresh: () => loader.refresh() }); } catch { /* kart başarısız olsa da ana sayfa çizilir */ }
+                    try { renderPriorityCard(priHost, last.tasks, nowMs, { reqs: priReqs, maintenance: maint, approvalsPending: last.approvalsPending, loadedAt: last.loadedAt, sources: last.sources, onRefresh: () => loader.refresh() }); } catch { /* kart başarısız olsa da ana sayfa çizilir */ }
                     const recent = navState.recent;
                     const order = applyOrder(present(), savedOrder);
                     renderHomeShow(showHost, { snapshot: last.snapshot, board: last.board, info: new Map(last.info.map((m) => [m.code, m])), approvalsInQueue: last.approvalsPending, approvalsPending: last.approvalsPending === null ? null : last.approvalsPending + countGates((last.tasks?.derived ?? []).map((d) => ({ sourceType: d.sourceType, sourceId: d.sourceId, title: d.title, status: d.status, due: d.due ?? null, route: d.route ?? null })), new Set(access.actions)), access: homeAccess, nowMs, canOpen: (p) => canOpen(p, access),

@@ -19,7 +19,7 @@ const STATE_TR = { OK: 'TAMAM', HIGH: 'YÜKSEK', OVERLOAD: 'AŞIRI YÜK', UNKNOW
     ON_TIME: 'ZAMANINDA', LATE: 'GEÇ', OPEN_LATE: 'GECİKMİŞ (AÇIK)', NONE: 'KİMSE YOK', SINGLE: 'TEK KİŞİ' };
 const KIND_TR = { EXCEPTION: 'İSTİSNA', PERIODIC: 'DÖNEMSEL' };
 const MISSING_TR = { COUNT: 'dönemde üretim adedi yok', PLANNED_TIME: 'dönemde planlı üretim süresi yok',
-    PLANNED_MINUTES: 'bazı işlerin süre tahmini yok', ROUTED_OPERATION_PLAN: 'rotalı işler operasyon bazında planlanmadı', REPAIR_END_TIME: 'onarım bitiş zamanı tutulmuyor (MTTR yok)',
+    PLANNED_MINUTES: 'bazı işlerin süre tahmini yok', ROUTED_OPERATION_PLAN: 'rotalı işler operasyon bazında planlanmadı', REPAIR_END_TIME: 'onarım süresi (MTTR) bu raporda yok; Bakım ekranında',
     PROMISED_DATE: 'PO’da söz verilen teslim tarihi yok', DISPATCH_DATE: 'bazı sevklerin kaydı yok', DUE_LINES: 'dönemde termini olan satır yok',
     MACHINE_SKILL_REVIEW: 'makine şartları incelenmemiş (D-012)', GENERATOR_ERROR: 'rapor üretilirken hata', LABOUR: 'işçilik maliyeti', MACHINE_TIME: 'makine saat maliyeti',
     OVERHEAD: 'genel gider', TOOL_WEAR: 'takım aşınması', EXCHANGE_RATES: 'döviz kuru' };

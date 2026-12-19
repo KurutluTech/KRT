@@ -33,6 +33,7 @@ export function buildAlerts(tasks, opts = {}) {
             taskHref: hits.length === 1 ? taskOpenHref(hits[0], canCreate) : null });
     }
     if (Number.isFinite(opts.approvalsPending) && opts.approvalsPending > 0) out.push({ key: 'APPR', label: 'Bekleyen onay', tone: 'warn', blocks: false, count: opts.approvalsPending, href: '#/onaylar', sample: '' });
+    if (opts.maintenance?.count > 0) out.push({ key: 'MPLAN', label: opts.maintenance.overdue ? 'Geciken planlı bakım' : 'Yaklaşan planlı bakım', tone: opts.maintenance.tone, blocks: false, count: opts.maintenance.overdue || opts.maintenance.count, href: '#/bakim', sample: opts.maintenance.text });
     const lateManual = (tasks.manual ?? []).filter((t) => (g(t, 'isLate', 'is_late')) === true && ['OPEN', 'IN_PROGRESS'].includes(t.status));
     if (lateManual.length) out.push({ key: 'TLATE', label: 'Geciken görev', tone: 'bad', blocks: false, count: lateManual.length, href: '#/gorevler', sample: lateManual[0].title });
     const rank = { bad: 0, warn: 1, info: 2 };
