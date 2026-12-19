@@ -1,4 +1,4 @@
-import { canOpen } from '../access.js';
+import { canOpen, isMaintenanceOnly } from '../access.js';
 const T = (key, label) => ({ key, label });
 const COMMON = [T('zaman', 'Zaman çizelgesi'), T('belgeler', 'Belgeler')];
 /** Traceability chain (missing links, as-built, raw material, lots, shipments, economic lock): the former /pasaport screen, now a tab of the ONE canonical passport. */
@@ -47,6 +47,8 @@ export function canOpenPassport(kind, a, ownPersonnel = false) {
     const def = KINDS[kind];
     if (def.personal && ownPersonnel)
         return true;
+    if (isMaintenanceOnly(a) && !['MACHINE', 'TOOL', 'MAINTENANCE_TICKET', 'TASK'].includes(kind))
+        return false; // r47: menü bakımla sınırlı
     if (!def.gate)
         return true;
     const rule = def.gate;

@@ -3,8 +3,8 @@ import { h } from '../../../../packages/ui/src/h.js';
 import { absoluteUrl } from './cameraModel.js';
 
 /** host: kapsayıcı; opts: { title, hash }  (hash = '#/kameralar?kamera=…' ya da makine adresi) */
-export function renderNfcPanel(host, { title, hash, loc = globalThis.location, nav = globalThis.navigator, NDEF = globalThis.NDEFReader }) {
-    const url = absoluteUrl(hash, loc);
+export function renderNfcPanel(host, { title, hash, url: fixed, loc = globalThis.location, nav = globalThis.navigator, NDEF = globalThis.NDEFReader }) {
+    const url = fixed ?? absoluteUrl(hash, loc);
     const msg = h('div', { 'data-testid': 'nfc-msg', style: 'font-size:12px;margin-top:6px;color:#2563eb;min-height:16px' });
     const input = h('input', { readonly: true, value: url, 'data-testid': 'nfc-url', style: 'width:100%;font-size:12px', onFocus: (e) => e.target.select() });
     const copy = h('button', { type: 'button', 'data-testid': 'nfc-copy', onClick: async () => { try { await nav.clipboard.writeText(url); msg.textContent = 'Adres kopyalandı.'; } catch { input.select(); msg.textContent = 'Seçildi: Ctrl/Cmd+C ile kopyalayın.'; } } }, 'Adresi kopyala');

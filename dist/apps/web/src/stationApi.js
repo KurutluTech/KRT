@@ -1,0 +1,31 @@
+import { createMaintenanceApi } from './maintenanceApi.js';
+import { createDocumentsApi } from './documentsApi.js';
+import { createScanApi } from './scanApi.js';
+/** Tezgâh sayfası: tek okuma (machine_station) + mevcut kanonik bakım fonksiyonları. Yetkiyi her çağrıda sunucu verir. */
+export function createStationApi(client, session) {
+    const rpc = (fn, args) => client.rpc(fn, args, session);
+    const m = createMaintenanceApi(client, session), d = createDocumentsApi(client, session), s = createScanApi(client, session);
+    return {
+        ...photoApi(client, session),
+        station: (code) => rpc('machine_station', { p_code: code }),
+        logScan: (code, source) => s.record(`KMI:MACHINE:${code}`, 'MACHINE', code, source, `ui-tez-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
+        reportFault: (machineId, reason, severity) => rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }),
+        transitionTicket: m.transitionTicket, recordTestResult: m.recordTestResult, returnToService: m.returnToService, planDone: m.planDone,
+        coolantAdd: (machineId, v) => rpc('machine_coolant_add', { p_machine: machineId, p_brix: v.brix, p_ph: v.ph, p_refill_liters: v.refill, p_note: v.note }),
+        coolantVoid: (id, reason) => rpc('machine_coolant_void', { p_id: id, p_reason: reason }),
+        parts: (machineId, query, limit = 50) => rpc('machine_parts_list', { p_machine: machineId, p_query: query || null, p_limit: limit }),
+        partSave: (id, machineId, p) => rpc('machine_part_save', { p_id: id, p_machine: machineId, p }),
+        partsImport: (machineId, rows) => rpc('machine_parts_import', { p_machine: machineId, p_rows: rows }),
+        documents: async (machineId) => ((await d.entityDocuments('MACHINE', machineId)).documents ?? []).filter((x) => x.status === 'ACTIVE' && x.docType !== 'ASSET_PHOTO' && x.versions?.length),
+        documentContent: d.content,
+    };
+}
+export function photoApi(client, session) {
+    const rpc = (fn, args) => client.rpc(fn, args, session);
+    return {
+        photos: (ticketId) => rpc('maintenance_photo_list', { p_ticket: ticketId }),
+        photoAdd: (ticketId, phase, f, caption) => rpc('maintenance_photo_add', { p_ticket: ticketId, p_phase: phase, p_file_name: f.name, p_mime_type: f.mime, p_content_base64: f.base64, p_caption: caption || null }),
+        photoContent: (versionId) => rpc('maintenance_photo_content', { p_version: versionId }),
+        photoWithdraw: (versionId, reason) => rpc('maintenance_photo_withdraw', { p_version: versionId, p_reason: reason }),
+    };
+}

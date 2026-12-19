@@ -86,7 +86,12 @@ export function withServerDecisions(base, rows) {
     }
     return { ...base, viewGranted: granted, viewDenied: denied, matrixLoaded: true };
 }
+/** r47 (Ender, 19.12.2026): yalnız BAKIM rolü olan kişi şimdilik yalnız bakım ekranlarını görür. Kamera kendi kuralıyla (Ender'in vereceği izin) açılır. Yalnız gezinme; yetkiyi sunucu verir. */
+export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar'];
+export const isMaintenanceOnly = (a) => !a?.owner && (a?.roles ?? []).length > 0 && a.roles.every((r) => r === 'MAINTENANCE');
 export function canOpen(path, a) {
+    if (isMaintenanceOnly(a) && !MAINTENANCE_ONLY_PATHS.includes(path))
+        return false;
     const r = OPEN_RULES[path];
     if (!r)
         return true;
@@ -108,7 +113,7 @@ export function canOpen(path, a) {
 export const ROLE_HOME = {
     OPERATOR: ['/operator', '/is-karti', '/gorevler', '/terminal', '/varliklar', '/tara', '/giris-cikislarim', '/rozetlerim', '/zirvedekiler'],
     QUALITY: ['/kalite', '/is-emirleri', '/gorevler', '/dokumanlar', '/tara'],
-    MAINTENANCE: ['/bakim', '/gorevler', '/takimhane', '/takimhane-montaj', '/terminal'],
+    MAINTENANCE: ['/bakim', '/tara', '/gorevler', '/makineler', '/takimhane', '/takimhane-montaj', '/terminal'],
     CAM: ['/takimhane-montaj', '/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
     PURCHASING: ['/talepler', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
@@ -118,7 +123,7 @@ export const ROLE_HOME = {
 };
 /** Operator-only users land directly on their own work screen. */
 export function landingPath(a) {
-    return a.roles.length > 0 && a.roles.every((r) => r === 'OPERATOR') ? '/operator' : null;
+    return isMaintenanceOnly(a) ? '/bakim' : a.roles.length > 0 && a.roles.every((r) => r === 'OPERATOR') ? '/operator' : null;
 }
 /** Featured paths for the user's roles (deduplicated, in role order, only those the user may open and that exist). */
 export function featuredPaths(a, existing) {

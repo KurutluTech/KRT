@@ -5,6 +5,7 @@ import { TIME_PRESETS, UNVERIFIABLE_TR, actionTr, filterEvents, formatStamp, lat
 import { DS_CSS, pill } from '../ds.js';
 import { actionState, nextStepText, reasonError } from '../../../../packages/domain/src/approvalsInbox.js';
 import { errorText } from '../errorText.js';
+import { createPhotoPanel } from '../maintenancePhotos.js';
 import { KINDS, canOpenPassport, isKind, objectHref } from '../passport/registry.js';
 import { passportHeader, PASSPORT_HEADER_CSS } from '../passport/passportHeader.js';
 import { sectionNode } from '../passport/sections.js';
@@ -70,6 +71,8 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         shell(h('div', { class: 'head' }, h('a', { class: 'btn ghost', href: '#/ara', 'data-testid': 'pp-search' }, '← Arama'), ['MACHINE', 'PRODUCT', 'PERSONNEL', 'CUSTOMER'].includes(state.kind) ? h('a', { class: 'btn ghost', href: `#/pasaport-calisma?tur=${state.kind}&id=${state.id}`, 'data-testid': 'pp-card-link' }, 'Dijital kart: belgeler, fotoğraf, veri') : null), head, tabs, h('div', { class: `pp-cols${actions ? ' has-actions' : ''}` }, body, actions));
     if (ctx.embed === 'actions')
         return;
+    if (state.kind === 'MAINTENANCE_TICKET' && tabKey === 'genel' && api.photos)
+        body.appendChild(h('div', { class: 'panel', 'data-testid': 'pp-ticket-photos' }, h('h2', {}, 'Fotoğraflar'), createPhotoPanel({ api, ticketId: state.id, status: cardData.statusCode }))); // r47: kaydın kendi dosyası
     if (tabKey === 'zaman')
         await renderTimeline(body);
     else if (tabKey === 'iz') {

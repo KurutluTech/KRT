@@ -3,6 +3,7 @@
 // where the device supports it (physical phone camera: NOT_VERIFIED in this sandbox).
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { parseScan, unwrapScanLink } from '../../../../packages/domain/src/scan.js';
+import { stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { taskIdFromQr } from '../../../../packages/domain/src/taskWorkspace.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { canOpenPassport, passportHref } from '../passport/registry.js';
@@ -51,6 +52,10 @@ export function renderScanScreen(container, api, last, opts = {}) {
                 return;
             }
             const result = await api.record(raw.trim(), parsed.kind === 'KMI' ? parsed.type : null, parsed.kind === 'KMI' ? parsed.ref : null, source, `ui-scan-${Date.now()}`);
+            if (result.resolution === 'RESOLVED' && result.scanType === 'MACHINE' && result.scanRef) { // r47: tezgâh etiketi doğrudan tezgâh sayfasını açar
+                location.hash = stationHref(result.scanRef);
+                return;
+            }
             renderScanScreen(container, api, { result }, { access: opts.access });
         }
         catch (err) {
@@ -61,6 +66,36 @@ export function renderScanScreen(container, api, last, opts = {}) {
         if (e.key === 'Enter')
             void submit('SCANNER');
     });
+    const camHost = h('div', { 'data-testid': 'scan-camera' });
+    async function readCamera() {
+        let stream;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        }
+        catch (e) {
+            camHost.replaceChildren(e?.name === 'NotAllowedError' ? 'Kamera izni verilmedi. Tarayıcı ayarından izin verin ya da kodu elle yazın.' : 'Kamera açılamadı; kodu elle yazın ya da okutucu kullanın.');
+            return;
+        }
+        const video = h('video', { playsinline: 'true', muted: 'true', 'data-testid': 'scan-video', style: 'width:100%;max-width:420px;border-radius:12px;background:#000' });
+        video.muted = true;
+        video.srcObject = stream;
+        let on = true;
+        const stop = () => { on = false; stream.getTracks().forEach((t) => t.stop()); camHost.replaceChildren(); };
+        camHost.replaceChildren(video, h('button', { type: 'button', 'data-testid': 'scan-camera-stop', onClick: stop }, 'Kamerayı kapat'));
+        await video.play().catch(() => { });
+        const reader = new globalThis.BarcodeDetector({ formats: ['qr_code', 'code_128'] });
+        while (on) {
+            if (!video.isConnected)
+                return stop(); // ekrandan çıkıldı: kamera açık kalmaz
+            const hit = video.readyState >= 2 ? (await reader.detect(video).catch(() => []))[0] : null;
+            if (hit?.rawValue && on) {
+                stop();
+                input.value = hit.rawValue;
+                return submit('CAMERA');
+            }
+            await new Promise((r) => setTimeout(r, 200));
+        }
+    }
     let resultNode = null;
     if (last?.op) {
         const o = last.op;
@@ -81,7 +116,7 @@ export function renderScanScreen(container, api, last, opts = {}) {
         const open = r.resolution === 'RESOLVED' && r.scanType === 'ASSET' && r.resolvedId ? `#/varlik?id=${r.resolvedId}` : kind && r.resolvedId && opts.access && canOpenPassport(kind, opts.access) ? passportHref(kind, r.resolvedId) : null;
         resultNode = h('div', {}, h('div', { 'data-testid': 'scan-result', 'data-resolution': r.resolution }, text), open ? h('a', { href: open, 'data-testid': 'scan-open-passport', style: 'display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:0 14px;border:1px solid #1d4ed8;border-radius:10px;color:#1d4ed8;font-weight:700;text-decoration:none' }, 'Pasaportu aç →') : null);
     }
-    const screen = h('div', { class: 'scan-screen' }, h('h1', { 'data-testid': 'scan-heading' }, 'KMI SCAN — QR / Barkod'), input, h('button', { type: 'button', 'data-testid': 'scan-manual-btn', onClick: () => submit('MANUAL') }, 'Kaydet'), h('div', { 'data-testid': 'scan-camera-status' }, cameraSupported ? 'Kamera ile okuma bu cihazda kullanılabilir.' : 'Kamera ile okuma bu cihazda desteklenmiyor — okutucu veya elle giriş kullanın.'), resultNode);
+    const screen = h('div', { class: 'scan-screen' }, h('h1', { 'data-testid': 'scan-heading' }, 'KMI SCAN — QR / Barkod'), input, h('button', { type: 'button', 'data-testid': 'scan-manual-btn', onClick: () => submit('MANUAL') }, 'Kaydet'), h('div', { 'data-testid': 'scan-camera-status' }, cameraSupported ? 'Kamera ile okuma bu cihazda kullanılabilir.' : 'Bu tarayıcıda uygulama içi kamera okuması yok: telefonun kendi Kamera uygulamasıyla tezgâh etiketini okutun (sayfa kendiliğinden açılır) ya da kodu yazın.'), cameraSupported ? h('button', { type: 'button', 'data-testid': 'scan-camera-btn', onClick: () => void readCamera() }, '📷 Kamerayla oku') : null, camHost, resultNode);
     mount(container, screen);
     // 005.08: `#/tara?kod=…` (from the search screen) fills the input and resolves ONCE through the same record path as a typed scan.
     if (opts.code && !last) {

@@ -7,6 +7,7 @@ import { errorText, isSetupPending } from './errorText.js';
 import { fetchPilotFlags, pilotText, selReal } from './pilotMark.js';
 import { loadMaintenanceTests } from './approvalsInboxApi.js';
 import { buildInbox, rpcCall } from '../../../packages/domain/src/approvalsInbox.js';
+import { photoApi } from './stationApi.js';
 import { KINDS, canOpenPassport } from './passport/registry.js';
 import { camRevText } from '../../../packages/domain/src/camRevision.js';
 import { toolWhere } from '../../../packages/domain/src/toolState.js';
@@ -191,7 +192,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
             case 'MAINTENANCE_TICKET': {
                 const t = await one('maintenance_tickets', 'id,machine_id,kind,severity,status,reason,created_at,updated_at', id);
                 const m = (await sel('machines', 'id,code', { id: `eq.${t.machineId}` }, undefined, 1))[0];
-                return { kind, id, title: `Bakım/arıza ${id.slice(0, 8).toUpperCase()}`, subtitle: t.reason, createdAt: t.createdAt, links: m ? [{ kind: 'MACHINE', id: m.id, label: m.code }] : [],
+                return { kind, id, statusCode: t.status, title: `Bakım/arıza ${id.slice(0, 8).toUpperCase()}`, subtitle: t.reason, createdAt: t.createdAt, links: m ? [{ kind: 'MACHINE', id: m.id, label: m.code }] : [],
                     status: pill(TICKET_TR[t.status] ?? t.status, t.status === 'CLOSED' || t.status === 'RETURNED_TO_SERVICE' ? 'ok' : t.status === 'TEST_PENDING' ? 'warn' : 'bad'),
                     kpis: [{ label: 'Tür', value: t.kind }, { label: 'Önem', value: t.severity }, { label: 'Açılış', value: ts(t.createdAt) }, { label: 'Son işlem', value: ts(t.updatedAt) }] };
             }
@@ -543,6 +544,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
                 throw new Error('TASK_SOURCE_NOT_SUPPORTED: bu nesne türüne görev bağlama kurulumu henüz yok');
             await client.rpc('create_task', { p_title: input.title, p_description: input.description, p_assignee_user: null, p_assignee_role: input.role, p_starts_at: null, p_due_at: null, p_source_type: src, p_source_id: id, p_requires_evidence: false, p_client_request_id: input.requestId }, session);
         },
+        ...photoApi(client, session),
         async reportMachineFault(machineId, reason, severity) { await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }, session); },
         // r29: tezgâh mil konisi / azami devir (Makine Pasaportu). Okuma: kayıt yoksa null (UYDURMA YOK); yazma yalnız TOOL_MASTER_CREATE yetkisiyle, sunucuda kapılı.
         async spindleSpec(machineId) { try { return (await sel('machine_spindle_specs', 'machine_id,taper,max_rpm,set_at', { machine_id: `eq.${machineId}` }, undefined, 1))[0] ?? null; } catch { return undefined; } },

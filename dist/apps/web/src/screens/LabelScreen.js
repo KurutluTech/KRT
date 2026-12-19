@@ -4,6 +4,7 @@
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { encodeQr, qrToSvg } from '../../../../packages/ui/src/qr.js';
 import { encodeCode128B, code128ToSvg } from '../../../../packages/ui/src/code128.js';
+import { scanUrl } from '../../../../packages/domain/src/stationLink.js';
 import { LABEL_LAYOUTS } from '../../../../packages/domain/src/labels.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 function errorText(err) {
@@ -22,8 +23,10 @@ const LAYOUT_BOX = {
 const PRINT_CSS = `
 @media print {
   .label-controls, .label-history, [data-testid="label-banner"] { display: none !important; }
-  body { margin: 0; }
-  .kmi-label { border: none !important; }
+  html, body { margin: 0; background: white !important; color-scheme: light !important; }
+  body * { visibility: hidden; }
+  .kmi-label, .kmi-label * { visibility: visible; }
+  .kmi-label { border: none !important; position: absolute; left: 0; top: 0; }
 }`;
 function svgNode(svg, testid) {
     const box = h('div', { 'data-testid': testid });
@@ -36,8 +39,8 @@ export function renderLabel(label, layout) {
         class: 'kmi-label',
         'data-testid': 'label-card',
         'data-layout': layout,
-        style: `width:${box.w};height:${box.h};max-width:100%;box-sizing:border-box;border:1px dashed #999;padding:2mm;display:flex;gap:2mm;align-items:flex-start;font-family:sans-serif;overflow:hidden;background:#fff;color:#000`,
-    }, svgNode(qrToSvg(encodeQr(label.qrPayload, 'M'), box.qr), 'label-qr'), h('div', { style: 'flex:1;min-width:0;font-size:9pt;line-height:1.25' }, h('div', { 'data-testid': 'label-code', style: 'font-weight:bold;font-size:11pt' }, label.labelCode), ...label.fields.map(([k, v]) => h('div', { 'data-testid': 'label-field' }, `${k}: ${v}`)), label.printNo > 1 ? h('div', { 'data-testid': 'label-reprint-mark', style: 'font-weight:bold' }, `TEKRAR BASKI #${label.printNo}`) : null, svgNode(code128ToSvg(encodeCode128B(label.labelCode), layout === 'THERMAL_62x40' ? 0.25 : 0.33, layout === 'THERMAL_62x40' ? 7 : 10), 'label-barcode')));
+        style: `width:${box.w};height:${box.h};max-width:100%;box-sizing:border-box;border:1px dashed #999;padding:2mm;display:flex;gap:2mm;align-items:flex-start;font-family:sans-serif;overflow:hidden;background:white;color:black`,
+    }, svgNode(qrToSvg(encodeQr(scanUrl(label.qrPayload), 'M'), box.qr), 'label-qr'), h('div', { style: 'flex:1;min-width:0;font-size:9pt;line-height:1.25' }, h('div', { 'data-testid': 'label-code', style: 'font-weight:bold;font-size:11pt' }, label.labelCode), ...label.fields.map(([k, v]) => h('div', { 'data-testid': 'label-field' }, `${k}: ${v}`)), label.printNo > 1 ? h('div', { 'data-testid': 'label-reprint-mark', style: 'font-weight:bold' }, `TEKRAR BASKI #${label.printNo}`) : null, svgNode(code128ToSvg(encodeCode128B(label.labelCode), layout === 'THERMAL_62x40' ? 0.25 : 0.33, layout === 'THERMAL_62x40' ? 7 : 10), 'label-barcode')));
 }
 export async function renderLabelScreen(container, entity, api, state) {
     let history = [];

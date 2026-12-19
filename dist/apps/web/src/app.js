@@ -223,6 +223,11 @@ import { startVersionWatch } from './versionWatch.js';
 import { createUxTelemetry, errorClassOf, routeKey } from '../../../packages/domain/src/uxTelemetry.js';
 import { IDLE_LIMIT_MS, deviceProfile, idleGuardApplies, resolveDeviceMode } from '../../../packages/domain/src/idleSession.js';
 import { rememberProduct } from './lastProduct.js';
+import { REMEMBER_DAYS, adoptRemembered, forget, readRemembered, startRemember, tokenAlive, updateRemembered } from './rememberSession.js';
+import { scanTarget } from '../../../packages/domain/src/stationLink.js';
+import { createStationApi, photoApi } from './stationApi.js';
+import { renderMachineStationScreen } from './screens/MachineStationScreen.js';
+import { renderMachineLabelsScreen } from './screens/MachineLabelsScreen.js';
 import { NAV_TREE, NAV_ITEM_BY_PATH, breadcrumbOf, trTitle, NAV_STATE_KEY, iconSvg, isOperatorOnly, nextNavState, readNavState, simpleNav, visibleNav, visibleGates, gateOfPath, gateOfWorkspace } from './nav.js';
 const NAV_TREE_FIRST = Object.fromEntries(NAV_TREE.map((g) => [g.id, g.items.find((i) => i.path !== '/')?.path ?? g.items[0].path]));
 const SESSION_KEY = 'kmi-next.session';
@@ -231,7 +236,18 @@ const DEVICE_MODE_KEY = 'kmiDeviceMode';
 function loadSession() {
     try {
         const raw = sessionStorage.getItem(SESSION_KEY);
-        return raw ? JSON.parse(raw) : null;
+        const own = raw ? JSON.parse(raw) : null;
+        // r47 "Bu telefonda hatırla": süresi dolan kayıt silinir; aynı kişinin daha yeni anahtarı varsa o kullanılır
+        const rem = readRemembered();
+        if (rem.state === 'EXPIRED') {
+            forget();
+            return own && own.user?.id !== rem.session.user.id ? own : null;
+        }
+        if (own) {
+            adoptRemembered(own);
+            return own;
+        }
+        return rem.state === 'ACTIVE' ? rem.session : null;
     }
     catch {
         return null;
@@ -240,16 +256,32 @@ function loadSession() {
 function saveSession(s) {
     try {
         if (s)
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
+            { sessionStorage.setItem(SESSION_KEY, JSON.stringify(s)); updateRemembered(s); }
         else {
             sessionStorage.removeItem(SESSION_KEY);
             sessionStorage.removeItem(OPERATOR_FLAG_KEY);
+            forget();
         }
     }
     catch {
         /* private mode: session lives only in memory for this page */
     }
 }
+// r47: girişten önce istenen ekran (etiketin açtığı tezgâh sayfası gibi) girişten sonra açılır. uid doluysa yalnız aynı kişiye (süresi dolan oturum).
+const NEXT_KEY = 'kmi-next.next';
+const keepTarget = (uid = null) => { try {
+    if (parseHash(location.hash).path !== '/')
+        sessionStorage.setItem(NEXT_KEY, JSON.stringify({ hash: location.hash, uid }));
+}
+catch { /* gizli kip */ } };
+const takeTarget = (uid) => { try {
+    const t = JSON.parse(sessionStorage.getItem(NEXT_KEY) ?? 'null');
+    sessionStorage.removeItem(NEXT_KEY);
+    return t && typeof t.hash === 'string' && t.hash.startsWith('#/') && (!t.uid || t.uid === uid) ? t.hash : null;
+}
+catch {
+    return null;
+} };
 const istanbulToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 /** Yönetim Zekâsı: nine tabs on one context. Each tab loads its own sources; the server (authorize_critical_action / RLS / can_view_economics) stays the only authority. */
 function managementDeps(c, s, a) {
@@ -385,7 +417,7 @@ export const ROUTES = [
     },
     { path: '/giris-cikislarim', label: 'Giriş-çıkışlarım', group: 'Saha', inMenu: true, render: (el, c, s) => renderMyAttendanceScreen(el, createGeckoApi(c, s), { today: istanbulToday() }) },
     { path: '/rozetlerim', label: 'Rozetlerim', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderBadgesScreen(el, createBadgesApi(c, s), { personnelId: q.get('kisi') }) },
-    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
+    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), photos: photoApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
     { path: '/kalite', label: 'Kalite Masası (karar kuyruğu)', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => renderQualityDesk(el, createQualityDeskApi(c, s), { can: (x) => a.actions.includes(x), initialKind: q.get('k') }) },
     { path: '/sevkiyat', label: 'Sevkiyat / Lojistik', group: 'Saha', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'SEVKIYAT') },
     { path: '/depo', label: 'Depo / Stok / Malzeme', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'DEPO') },
@@ -542,6 +574,9 @@ export const ROUTES = [
         path: '/etiket', label: 'Etiket', group: 'Diğer', inMenu: false, needs: ['id'],
         render: (el, c, s, q) => renderLabelScreen(el, { type: (q.get('tip') ?? 'WO'), id: q.get('id') ?? '', title: q.get('baslik') ?? '' }, createLabelApi(c, s)),
     },
+    // r47: tezgâhın sabit QR / NFC etiketinin açtığı sayfa (?kod=103)
+    { path: '/tezgah', label: 'Tezgâh sayfası', group: 'Saha', inMenu: false, needs: ['kod'], render: (el, c, s, q) => renderMachineStationScreen(el, createStationApi(c, s), { code: q.get('kod'), via: q.get('okut'), open: q.get('ac') }) },
+    { path: '/etiket-tezgahlar', label: 'Tezgâh QR etiketleri', group: 'Saha', inMenu: false, render: (el, c, s) => renderMachineLabelsScreen(el, { listMachines: () => c.select('machines', { columns: 'id,code,name', filters: { archived_at: 'is.null', is_pilot: 'is.false' }, order: 'code.asc' }, s), issue: (id, why, req) => createLabelApi(c, s).issue('MACHINE', id, 'A4_SHEET', why, req) }) },
     { path: '/malzeme', label: 'Hammadde / BOM', group: 'Diğer', inMenu: false, needs: ['is'], render: (el, c, s, q) => renderMaterialScreen(el, q.get('is') ?? '', createMaterialApi(c, s)) },
     {
         path: '/takim-hazirlik', label: 'Takım Hazırlığı', group: 'Diğer', inMenu: false, needs: ['is'],
@@ -607,6 +642,10 @@ export async function startApp(root, opts = {}) {
     window.KMI_UX = { snapshot: () => ux.snapshot() };
     document.addEventListener('pointerdown', (e) => { if (!e.isTrusted)
         return; const t0 = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => ux.record({ kind: 'INTERACTION_LATENCY', route: knownHash(), ms: performance.now() - t0 }))); }, { passive: true });
+    // r47: telefon kamerası ya da NFC etiketi ?scan=… adresiyle açar → uygulama içi hedefe çevrilir (kimlik; yetki değil)
+    const scanned = scanTarget(location.search);
+    if (scanned)
+        history.replaceState(null, '', `${location.pathname}${scanned.search}${scanned.hash}`);
     let session = loadSession();
     // DEVICE CONTEXT for the 60 s inactivity sign-out: deployment config.js `deviceMode`, or a one-time setup link (?cihaz=kiosk|tablet|masaustu) remembered on this device. Never inferred from screen width.
     const storedLocal = (() => { try {
@@ -622,6 +661,12 @@ export async function startApp(root, opts = {}) {
         }
         catch { /* storage blocked: applies to this page load only */ }
     }
+    if (idleGuardApplies(device.mode, false) && readRemembered().state !== 'NONE') { // ortak cihaza çevrilmiş: hatırlanan oturum kullanılmaz
+        forget();
+        session = null;
+        saveSession(null);
+    }
+    client.beforeRefresh = (s) => s === session && adoptRemembered(s) && (saveSession(s), tokenAlive(s.accessToken));
     const isOperatorSession = () => { try {
         return sessionStorage.getItem(OPERATOR_FLAG_KEY) === '1';
     }
@@ -713,6 +758,8 @@ export async function startApp(root, opts = {}) {
             headerDispose?.();
         }
         catch { /* header not built yet */ }
+        if (!idleGuardApplies(device.mode, isOperatorSession()))
+            keepTarget(session.user.id);
         session = null;
         accessCache = null;
         saveSession(null);
@@ -768,6 +815,8 @@ export async function startApp(root, opts = {}) {
         const pass = h('input', { type: 'password', autocomplete: 'current-password', 'data-testid': 'login-password', placeholder: 'Şifre', id: 'kmi-login-password' });
         const sicil = h('input', { type: 'text', inputmode: 'text', autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', 'data-testid': 'login-sicil', placeholder: 'Sicil no (ör. S-1001)', id: 'kmi-login-sicil' });
         const pin = h('input', { type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '4', autocomplete: 'off', enterkeyhint: 'go', 'data-testid': 'login-pin', placeholder: '4 haneli PIN', id: 'kmi-login-pin' });
+        // ortak tablette / kioskta seçenek hiç görünmez
+        const remember = mode === 'EMAIL' && !idleGuardApplies(device.mode, false) ? h('input', { type: 'checkbox', 'data-testid': 'login-remember', id: 'kmi-login-remember', style: 'width:22px;height:22px;min-height:22px;flex:none;margin:0' }) : null;
         const submit = async (e) => {
             e.preventDefault();
             try {
@@ -782,6 +831,9 @@ export async function startApp(root, opts = {}) {
                 accessCache = null;
                 expiredHandled = false;
                 loginNotice = undefined;
+                forget();
+                if (remember?.checked)
+                    startRemember(session);
                 saveSession(session);
                 try {
                     if (mode === 'OPERATOR')
@@ -789,8 +841,9 @@ export async function startApp(root, opts = {}) {
                 }
                 catch { /* private mode */ }
                 // setting a different hash already fires `hashchange` → route(); calling route() as well rendered the first screen twice (and read every source twice)
-                const hashWillChange = location.hash !== '#/';
-                location.hash = '#/';
+                const dest = takeTarget(session.user.id) ?? '#/';
+                const hashWillChange = location.hash !== dest;
+                location.hash = dest;
                 if (!hashWillChange)
                     await route();
             }
@@ -804,7 +857,7 @@ export async function startApp(root, opts = {}) {
         mount(root, h('div', {}, h('style', {}, SHELL_CSS), offlineBar(), h('div', { class: 'kmi-login', 'data-testid': 'login-screen', 'data-mode': mode, ...(lowPowerDevice() ? { 'data-lowpower': '' } : {}) }, h('div', { class: 'kmi-login-bg', 'aria-hidden': 'true' }, h('div', { class: 'kmi-login-k', 'data-testid': 'login-k' }, h('div', { class: 'kbody' }))), h('form', { class: 'kmi-login-card', 'data-testid': 'login-form', onSubmit: (e) => void submit(e) }, h('div', { class: 'brand' }, h('img', { src: './assets/kurutlu-k-symbol-white.png', alt: 'Kurutlu' }), h('h1', {}, BRAND), h('p', { class: 'sub' }, BRAND_SUB), h('div', { class: 'rule' })), operatorLoginEnabled ? h('div', { class: 'kmi-login-tabs' }, tab('EMAIL', 'Yetkili girişi', 'login-tab-email'), tab('OPERATOR', 'Operatör: Sicil No + PIN', 'login-tab-operator')) : null, message ? (kind === 'error' ? h('div', { class: 'kmi-login-err', 'data-testid': 'login-error', role: 'alert' }, message) : h('div', { class: 'kmi-login-note', 'data-testid': 'login-notice', role: 'status' }, message)) : null, ...(mode === 'OPERATOR'
             ? [h('label', { for: 'kmi-login-sicil' }, 'Sicil numarası'), sicil, h('label', { for: 'kmi-login-pin' }, 'Kişisel PIN (4 rakam)'), pin,
                 h('p', { class: 'kmi-login-hint' }, 'Rozet tek başına giriş yaptırmaz; PIN gerekir. Paylaşılan tablette işiniz bitince Çıkış yapın.')]
-            : [h('label', { for: 'kmi-login-email' }, 'E-posta'), email, h('label', { for: 'kmi-login-password' }, 'Şifre'), pass]), h('button', { type: 'submit', 'data-testid': 'login-submit' }, 'Giriş'), idleGuardApplies(device.mode, mode === 'OPERATOR') ? h('p', { class: 'kmi-login-hint', 'data-testid': 'login-idle-note' }, `${device.mode === 'DESKTOP' ? 'Operatör oturumu' : device.mode === 'KIOSK' ? 'Kiosk modu' : 'Tablet modu'}: 60 saniye hareketsizlikte oturum otomatik kapanır.`) : null, dbBox))));
+            : [h('label', { for: 'kmi-login-email' }, 'E-posta'), email, h('label', { for: 'kmi-login-password' }, 'Şifre'), pass]), h('button', { type: 'submit', 'data-testid': 'login-submit' }, 'Giriş'), remember ? h('label', { class: 'kmi-login-hint', style: 'display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;text-align:left' }, remember, `Bu telefonda ${REMEMBER_DAYS} gün hatırla (yalnız kendi telefonunuzda)`) : null, idleGuardApplies(device.mode, mode === 'OPERATOR') ? h('p', { class: 'kmi-login-hint', 'data-testid': 'login-idle-note' }, `${device.mode === 'DESKTOP' ? 'Operatör oturumu' : device.mode === 'KIOSK' ? 'Kiosk modu' : 'Tablet modu'}: 60 saniye hareketsizlikte oturum otomatik kapanır.`) : null, dbBox))));
         // Green ONLY after a real reachability answer from the auth service; never assumed.
         void client.health().then((ok) => {
             if (!dbBox.isConnected)
@@ -826,8 +879,22 @@ export async function startApp(root, opts = {}) {
                 return renderLiveScreen(root.firstElementChild, createKioskLiveApi(client, t), { mode: 'KIOSK' });
             }
         }
-        if (!session)
+        if (session) { // hatırlanan süre açık sayfada da dolar
+            const rem = readRemembered();
+            if (rem.state === 'EXPIRED' && rem.session.user.id === session.user.id) {
+                keepTarget(session.user.id);
+                void client.auth.signOut(session).catch(() => { });
+                session = null;
+                accessCache = null;
+                saveSession(null);
+                loginNotice = `${REMEMBER_DAYS} günlük süre doldu — lütfen yeniden giriş yapın.`;
+            }
+        }
+        if (!session) {
+            if (!loginNotice)
+                keepTarget();
             return renderLogin(loginNotice);
+        }
         ensureIdleGuard();
         const { path, query } = parseHash(location.hash);
         const content = h('div', { 'data-testid': 'app-content' });
@@ -921,6 +988,8 @@ export async function startApp(root, opts = {}) {
         if (!session)
             return; // signed out (manual, idle or another tab) while the access lookup was in flight: nothing more to draw
         {
+            if (!canOpen('/ara', access)) // r47: menüsü bakımla sınırlı kişide genel arama kutusu görünmez
+                root.querySelector('[data-testid="app-search-form"]')?.style.setProperty('display', 'none');
             const live = canOpen('/canli', access), pulse = canOpen('/komuta', access);
             header.setChips(live, pulse);
             // real person, from the personnel record linked to this login (RLS decides); nothing invented when unlinked

@@ -197,6 +197,8 @@ export class KmiNextClient {
      * refresh fails the session is over: onSessionExpired fires once and AuthError('SESSION_EXPIRED') is thrown — never a retry loop.
      */
     async refreshSession(session) {
+        if (this.beforeRefresh?.(session) === true)
+            return 'ok'; // r47: another tab already renewed this remembered session
         const rt = session.refreshToken;
         if (!rt)
             return 'rejected';
