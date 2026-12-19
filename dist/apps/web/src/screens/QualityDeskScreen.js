@@ -6,6 +6,7 @@ import { h, mount } from '../../../../packages/ui/src/h.js';
 import { buildQualityDesk, QKIND_TR, QKIND_ACTION, NCR_MOVE_TR, reasonOk, QD_MIN_REASON } from '../../../../packages/domain/src/qualityDesk.js';
 import { waitLabel } from '../../../../packages/domain/src/approvalsInbox.js';
 import { errorText } from '../errorText.js';
+import { createMeasureSheet, MEASURE_CSS } from '../measureSheet.js';
 import { pilotChip, PILOT_CSS, pilotText } from '../pilotMark.js';
 const CSS = `
 .qd{display:flex;flex-direction:column;gap:14px;max-width:1200px}.qd *{box-sizing:border-box}.qd h1{margin:0;font-size:22px}.qd .eb{font-size:10.5px;letter-spacing:.2em;color:#c9a24a;font-weight:700}
@@ -141,7 +142,34 @@ export async function renderQualityDesk(container, api, o) {
                 } }, 'Vaka aç')));
         }));
     };
-    const itemEl = (it) => h('article', { class: `item ${it.tone}`, 'data-testid': 'qd-item', 'data-kind': it.kind, 'data-key': it.key }, h('div', { class: 'k' }, QKIND_TR[it.kind], it.ageHours !== null ? h('span', { class: 'age', 'data-testid': 'qd-age' }, ` · bekleme ${waitLabel(it.ageHours)}`) : null), h('div', { class: 't' }, wolink(it.workOrderId, it.title)), h('div', { class: 'd' }, it.detail), h('div', { class: 'act' }, ...actions(it)));
+    // r56: ölçüm föyü. Öğe saklanır; kuyruk yeniden çizilince girilen değerler kaybolmaz.
+    const folds = new Map();
+    const measureFold = (opId, woId) => {
+        if (!api.measureSheet)
+            return null;
+        if (folds.has(opId))
+            return folds.get(opId);
+        const d = h('details', { 'data-testid': 'qd-measure', 'data-op': opId }, h('summary', { style: 'cursor:pointer;min-height:44px;display:flex;align-items:center;color:#5cc8e6;font-weight:700' }, 'Ölçümler'));
+        let sheet = null;
+        d.addEventListener('toggle', () => {
+            if (!d.open || sheet)
+                return;
+            sheet = createMeasureSheet({ api, opId, hold: (reason) => void act(() => api.openHold(woId, reason), 'HOLD açıldı — iş emri bekletmede.') });
+            d.append(sheet.el);
+        });
+        folds.set(opId, d);
+        return d;
+    };
+    const running = () => {
+        if (!data || !api.measureSheet)
+            return null;
+        if (!data.ops)
+            return h('div', { class: 'unk', 'data-testid': 'qd-running-unknown' }, 'Çalışan operasyonlar okunamadı (veri yok).');
+        const re = new Set((data.recheck ?? []).map((o) => o.id)), wo = new Map((data.workOrders ?? []).map((w) => [w.id, w]));
+        const ops = data.ops.filter((o) => o.status === 'RUNNING' && !re.has(o.id));
+        return h('section', { class: 'card', 'data-testid': 'qd-running' }, h('h2', {}, 'Proses içi ölçüm (çalışan operasyonlar)'), ops.length ? h('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr);gap:8px' }, ...ops.map((o) => { const w = wo.get(o.workOrderId); return h('article', { class: 'item', 'data-testid': 'qd-running-op' }, h('div', { class: 't' }, wolink(o.workOrderId, `${w ? `${w.productCode} · ${w.customerPo}` : `İş emri ${o.workOrderId.slice(0, 8)}`} · Op ${o.opNo} ${o.name}`)), h('div', { class: 'd' }, `makine ${o.machineId ? data.machines.get(o.machineId) ?? '—' : '—'} · ${o.qtyGood} sağlam / ${o.qtyScrap} fire`), measureFold(o.id, o.workOrderId)); })) : h('div', { class: 'mu' }, 'Şu an çalışan operasyon kaydı yok.'));
+    };
+    const itemEl = (it) => h('article', { class: `item ${it.tone}`, 'data-testid': 'qd-item', 'data-kind': it.kind, 'data-key': it.key }, h('div', { class: 'k' }, QKIND_TR[it.kind], it.ageHours !== null ? h('span', { class: 'age', 'data-testid': 'qd-age' }, ` · bekleme ${waitLabel(it.ageHours)}`) : null), h('div', { class: 't' }, wolink(it.workOrderId, it.title)), h('div', { class: 'd' }, it.detail), it.kind === 'FIRST_PIECE' || it.kind === 'QC' ? measureFold(it.ref.opId, it.workOrderId) : null, h('div', { class: 'act' }, ...actions(it)));
     const woOptions = () => (data?.workOrders ?? []).filter((w) => w.status !== 'COMPLETED' && w.status !== 'CANCELLED');
     const newForms = () => {
         const wos = woOptions();
@@ -164,7 +192,7 @@ export async function renderQualityDesk(container, api, o) {
             names: { machine: (id) => (id ? data.machines.get(id) ?? id.slice(0, 8) : '—'), person: (id) => (id ? data.people.get(id) ?? id.slice(0, 8) : '—') } });
         const list = desk.items.filter((x) => (filter === 'ALL' || x.kind === filter) && (!q || `${x.title} ${x.detail}`.toLocaleLowerCase('tr-TR').includes(q)));
         const chip = (k, label, n) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(filter === k), 'data-testid': `qd-chip-${k}`, onClick: () => { filter = k; draw(); } }, label, n === null ? h('span', { class: 'u' }, 'veri yok') : h('b', {}, String(n)));
-        const parts = [h('style', {}, CSS + PILOT_CSS),
+        const parts = [h('style', {}, CSS + PILOT_CSS + MEASURE_CSS),
             h('div', {}, h('div', { class: 'eb' }, 'KALİTE & METROLOJİ'), h('h1', { 'data-testid': 'qd-title' }, 'Kalite Masası')),
             banner ? h('div', { class: `banner ${banner.kind}`, role: banner.kind === 'error' ? 'alert' : 'status', 'data-testid': 'qd-banner', 'data-kind': banner.kind }, banner.text) : null,
             h('div', { class: 'chips', 'data-testid': 'qd-chips' }, chip('ALL', 'Tümü', desk.items.length), ...KINDS.map((k) => chip(k, QKIND_TR[k], desk.counts[k]))),
@@ -172,6 +200,7 @@ export async function renderQualityDesk(container, api, o) {
             h('input', { type: 'search', placeholder: 'Karar kuyruğunda ara (ürün, müşteri PO, neden…)', 'aria-label': 'Ara', value: q, 'data-testid': 'qd-search', onInput: (e) => { q = e.target.value.trim().toLocaleLowerCase('tr-TR'); draw(); } }),
             (list.length ? h('div', { style: 'display:flex;flex-direction:column;gap:10px', 'data-testid': 'qd-list' }, ...list.map(itemEl))
                 : h('div', { class: 'card mu', 'data-testid': 'qd-empty' }, desk.unknown.length ? 'Gösterilecek kayıt yok (bazı kaynaklar okunamadı).' : 'Kayıtlara göre karar bekleyen kalite işi yok. (Bu, her şeyin yolunda olduğunun kanıtı değildir.)')),
+            running(),
             opCases(),
             newForms(),
             h('section', { class: 'card', 'data-testid': 'qd-history' }, h('h2', {}, 'Son kararlar (geçmiş)'), desk.history.length ? h('div', { class: 'hist' }, ...desk.history.map((x) => h('div', {}, x.text, x.at ? h('span', { class: 'mu' }, ` · ${x.at.slice(0, 10)}`) : null))) : h('div', { class: 'mu' }, 'Kapanmış HOLD / NCR kaydı yok.')),

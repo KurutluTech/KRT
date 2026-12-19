@@ -42,8 +42,8 @@ export const DEPT_FUNCTIONS = {
         A('İlk parça kararı', '/kalite'),
         A('Quality HOLD ve serbest bırakma', '/kalite'),
         A('TAHSİS (ölçü düzeltme)', '/tahsis'),
-        L('İlk parça ölçüm girişi', 'Ölçüm değerlerini girip karar veren ekran planlı; bugün karar kuyruğundan verilir.', 'KMI-040'),
-        L('Proses içi kontrol (in-process)', 'Planlı; bugün üretim operasyonundan kalite kararına geçilir.', 'KMI-041'),
+        P('İlk parça ölçüm girişi', '/kalite', 'Ölçüm girişi ve tolerans kontrolü var; kanıt fotoğrafı ve etiket şartı planlı.', 'KMI-040', { href: '?k=FIRST_PIECE' }),
+        P('Proses içi kontrol (in-process)', '/kalite', 'Elle ölçüm, eğilim ve SPC var; ölçüm cihazı bağlantısı ve kanıt fotoğrafı yok.', 'KMI-041'),
     ],
     tool: [
         A('Takım envanteri ve konum', '/takimhane'),

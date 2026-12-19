@@ -40,6 +40,9 @@ export function createQualityDeskApi(c, s) {
             const pilot = new Set(woIds.filter((id) => pf.has(id)));
             return { pilot, workOrders: workOrders, ops, recheck, holds, ncrs, incoming, machines: new Map((machines ?? []).map((m) => [m.id, m.code])), people: new Map((people ?? []).map((p) => [p.id, p.name])), opTashih };
         },
+        // r56: ölçüm föyü. Yetkiyi, aşamayı ve tolerans sonucunu sunucu belirler.
+        measureSheet: (op) => c.rpc('op_measure_sheet', { p_op: op }, s),
+        measureAdd: (m) => c.rpc('op_measure_add', { p_op: m.opId, p_plan: m.planId, p_piece: m.piece, p_rows: m.rows, p_device: m.deviceId, p_device_text: m.deviceText, p_note: m.note, p_request: m.requestId }, s),
         firstPiece: (op, ok, note) => routing.firstPiece(op, ok, note),
         qc: (op, r, note) => routing.qc(op, r, note),
         releaseHold: async (id, reason) => { await prod.releaseQualityHold(id, reason); },
