@@ -7,7 +7,8 @@ import { errorText, isSetupPending } from './errorText.js';
 import { fetchPilotFlags, pilotText, selReal } from './pilotMark.js';
 import { loadMaintenanceTests } from './approvalsInboxApi.js';
 import { buildInbox, rpcCall } from '../../../packages/domain/src/approvalsInbox.js';
-import { photoApi, spareApi, timelineApi } from './stationApi.js';
+import { KIND_TR, SEV_TR } from './maintenanceText.js';
+import { photoApi, spareApi, ticketApi, timelineApi } from './stationApi.js';
 import { KINDS, canOpenPassport } from './passport/registry.js';
 import { camRevText } from '../../../packages/domain/src/camRevision.js';
 import { toolWhere } from '../../../packages/domain/src/toolState.js';
@@ -194,7 +195,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
                 const m = (await sel('machines', 'id,code', { id: `eq.${t.machineId}` }, undefined, 1))[0];
                 return { kind, id, statusCode: t.status, title: `Bakım/arıza ${id.slice(0, 8).toUpperCase()}`, subtitle: t.reason, createdAt: t.createdAt, links: m ? [{ kind: 'MACHINE', id: m.id, label: m.code }] : [],
                     status: pill(TICKET_TR[t.status] ?? t.status, t.status === 'CLOSED' || t.status === 'RETURNED_TO_SERVICE' ? 'ok' : t.status === 'TEST_PENDING' ? 'warn' : 'bad'),
-                    kpis: [{ label: 'Tür', value: t.kind }, { label: 'Önem', value: t.severity }, { label: 'Açılış', value: ts(t.createdAt) }, { label: 'Son işlem', value: ts(t.updatedAt) }] };
+                    kpis: [{ label: 'Tür', value: KIND_TR[t.kind] ?? t.kind }, { label: 'Önem', value: SEV_TR[t.severity]?.[0] ?? t.severity }, { label: 'Açılış', value: ts(t.createdAt) }, { label: 'Son işlem', value: ts(t.updatedAt) }] };
             }
             case 'CUSTOMER': {
                 const c = await one('customers', 'id,code,name,country,active,created_at', id);
@@ -392,7 +393,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
             case 'MAINTENANCE_TICKET:genel': return guard(async () => {
                 const t = await one('maintenance_tickets', 'kind,severity,status,reason,created_by,created_at,updated_at', id);
                 const nm = await names([t.createdBy]);
-                return [{ title: 'Kayıt', kv: [['Tür', t.kind], ['Önem', t.severity], ['Durum', TICKET_TR[t.status] ?? t.status], ['Bildiren', nm[t.createdBy] ?? t.createdBy.slice(0, 8)], ['Neden', t.reason], ['Açılış', ts(t.createdAt)], ['Son işlem', ts(t.updatedAt)]] }];
+                return [{ title: 'Kayıt', kv: [['Tür', KIND_TR[t.kind] ?? t.kind], ['Önem', SEV_TR[t.severity]?.[0] ?? t.severity], ['Durum', TICKET_TR[t.status] ?? t.status], ['Bildiren', nm[t.createdBy] ?? t.createdBy.slice(0, 8)], ['Neden', t.reason], ['Açılış', ts(t.createdAt)], ['Son işlem', ts(t.updatedAt)]] }];
             });
             case 'MAINTENANCE_TICKET:test': return guard(async () => {
                 const r = await sel('maintenance_test_results', 'seq,result,notes,tested_by,tested_at', { ticket_id: `eq.${id}` }, 'seq.asc');
@@ -546,6 +547,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
         },
         ...photoApi(client, session),
         ...spareApi(client, session),
+        ...ticketApi(client, session),
         ...timelineApi(client, session),
         async reportMachineFault(machineId, reason, severity) { await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }, session); },
         // r29: tezgâh mil konisi / azami devir (Makine Pasaportu). Okuma: kayıt yoksa null (UYDURMA YOK); yazma yalnız TOOL_MASTER_CREATE yetkisiyle, sunucuda kapılı.

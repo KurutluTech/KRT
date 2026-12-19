@@ -8,6 +8,7 @@ export function createStationApi(client, session) {
     return {
         ...photoApi(client, session),
         ...noteApi(client, session),
+        ...ticketApi(client, session),
         ...spareApi(client, session),
         ...timelineApi(client, session),
         station: (code) => rpc('machine_station', { p_code: code }),
@@ -30,6 +31,13 @@ export function noteApi(client, session) {
         note: (ticketId) => rpc('maintenance_note_get', { p_ticket: ticketId }),
         noteSave: (ticketId, version, p) => rpc('maintenance_note_save', { p_ticket: ticketId, p_version: version, p }),
         memory: (machineId, query, exclude) => rpc('fault_memory', { p_machine: machineId, p_query: query, p_exclude: exclude }),
+    };
+}
+/** Bakım iş emri kartı (r54). Atama yetkisini sunucu denetler (PUANTAJ_MANAGE). */
+export function ticketApi(client, session) {
+    return {
+        ticketSheet: (ticketId) => client.rpc('maintenance_ticket_sheet', { p_ticket: ticketId }, session),
+        assignTicket: (ticketId, personnelId) => client.rpc('hr_maint_ticket_assign', { p_ticket: ticketId, p_personnel: personnelId, p_reason: 'Bakım ekranından atama' }, session),
     };
 }
 /** Tezgâh çizelgesi (r52). */

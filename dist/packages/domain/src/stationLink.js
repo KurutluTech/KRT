@@ -16,7 +16,7 @@ export function scanTarget(search) {
     const nfc = q.get('k') === 'nfc';
     q.delete('k');
     const rest = q.toString();
-    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : binFromScan(raw) ? binHref(binFromScan(raw)) : `#/tara?kod=${encodeURIComponent(raw)}`;
+    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : binFromScan(raw) ? binHref(binFromScan(raw)) : ticketFromScan(raw) ? ticketHref(ticketFromScan(raw)) : `#/tara?kod=${encodeURIComponent(raw)}`;
     return { hash, search: rest ? `?${rest}` : '' };
 }
 // r51 · bakım deposu raf etiketi: KMI:RAF:A-03 (barkodu RAF-A-03). Yalnız raf kodu; yetki vermez.
@@ -24,4 +24,8 @@ export const normBin = (v) => { const b = String(v ?? '').trim().toUpperCase().r
 export const binPayload = (bin) => `KMI:RAF:${bin}`;
 export const binHref = (bin) => `#/bakim-depo?raf=${encodeURIComponent(bin)}`;
 export const binFromScan = (raw) => { const m = /^(?:KMI:RAF:|RAF-)(.+)$/.exec(String(raw ?? '').trim()); return m ? normBin(m[1]) : null; };
+// r54 · bakım iş emri etiketi: KMI:TICKET:<kayıt kimliği>. Yalnız kaydı açar; yetki vermez, işlem başlatmaz.
+export const ticketPayload = (id) => `KMI:TICKET:${id}`;
+export const ticketFromScan = (raw) => /^KMI:TICKET:([0-9a-f-]{36})$/i.exec(String(raw ?? '').trim())?.[1].toLowerCase() ?? null;
+export const ticketHref = (id) => `#/nesne?t=MAINTENANCE_TICKET&id=${id}`;
 export const stationHref = (codeOrId, via) => `#/tezgah?kod=${encodeURIComponent(codeOrId)}${via ? `&okut=${via}` : ''}`;

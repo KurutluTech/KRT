@@ -66,14 +66,14 @@ export const DEPT_FUNCTIONS = {
     ],
     maint: [
         A('Tezgâhlar, arıza ve bakım kayıtları', '/bakim'),
-        P('Arıza bildirimi (tezgâh QR’ı · fotoğraf · geçmiş)', '/bakim', 'Tezgâh sayfasından, terminalden ve bakım ekranından bildirilir; kaybedilen üretim gösterimi yok.', 'KMI-048', { rel: 'r47' }),
-        P('Bakım iş emri (müdahale · çözüm notu · parça)', '/bakim', 'Kayıt, çözüm notu ve kullanılan parça var; iş emri etiketi yok, maliyet KMI-013 kapanınca.', 'KMI-049', { href: '?b=kayitlar', rel: 'r49' }),
+        P('Arıza bildirimi (tezgâh QR’ı · fotoğraf · geçmiş)', '/bakim', 'Ekranlar hazır; gerçek telefon ve etiketle henüz denenmedi.', 'KMI-048', { rel: 'r47' }),
+        P('Bakım iş emri (müdahale · çözüm notu · parça)', '/bakim', 'Çözüm notu, parça, teknisyen atama ve etiket var; maliyet KMI-013 kapanınca.', 'KMI-049', { href: '?b=kayitlar', rel: 'r49' }),
         A('Yetkili test ve servise dönüş', '/bakim', { href: '?b=kayitlar', pkg: 'KMI-050', rel: 'r44' }),
         A('Önleyici bakım takvimi ve analitik', '/bakim', { href: '?b=plan', pkg: 'KMI-051', rel: 'r43' }),
         A('Bor yağı takibi', '/bakim', { href: '?b=bor', rel: 'r50' }),
         A('Bakım deposu (yedek parça)', '/bakim-depo', { rel: 'r51' }),
         A('Haftalık ve aylık bakım raporu', '/bakim', { href: '?b=rapor', rel: 'r52' }),
-        P('Bakım özeti (arıza · açık iş · gecikme · stok riski)', '/bakim', 'Özet kutuları var; teknisyen atama ve ölçüm cihazı kalibrasyonu bu ekranda değil.', 'KMI-047', { rel: 'r53' }),
+        P('Bakım özeti (arıza · açık iş · gecikme · stok riski)', '/bakim', 'Özet, teknisyen atama ve ölçüm cihazı kalibrasyonu var; bakım kadrosu ve planlar henüz girilmedi.', 'KMI-047', { rel: 'r53' }),
     ],
     wh: [
         A('Stok ve lotlar', '/depo'),
