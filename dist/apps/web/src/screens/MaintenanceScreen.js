@@ -2,7 +2,7 @@
 // Owner order #679 P0-B: BEKLEME (HOLD) and ARIZA/BAKIM (DOWN/MAINTENANCE) are separate paths.
 // Eligibility and the allowed return path come from ONE canonical source
 // (kmi_next.machine_eligibility / domain machineEligibility), never decided on the screen.
-import { h, Fragment, mount } from '../../../../packages/ui/src/h.js';
+import { h, mount } from '../../../../packages/ui/src/h.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { DS_CSS } from '../ds.js';
 import { formatStamp } from '../../../../packages/domain/src/temporal.js';
@@ -16,10 +16,14 @@ import { createMaintenancePlanPanel } from './maintenancePlanPanel.js';
 import { createCoolantOverview } from '../routineCare.js';
 import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
+import { createMaintenanceTabs, MACHINE_TABLE_CSS, machineOrder, elapsedText } from '../maintenanceCockpit.js';
 function errorText(err) {
     return sharedErrorText(err);
 }
 export async function renderMaintenanceScreen(container, deps, banner) {
+    const bannerEl = h('div', { class: `banner ${banner?.kind ?? ''}`, role: 'status', 'data-testid': 'maintenance-banner', 'data-kind': banner?.kind ?? '', style: banner ? '' : 'display:none' }, banner?.text ?? '');
+    /** Hata olursa ekran yeniden çizilmez: açık form ve yazılan neden yerinde kalır. */
+    const fail = (err) => { bannerEl.className = 'banner error'; bannerEl.dataset.kind = 'error'; bannerEl.style.display = ''; bannerEl.textContent = errorText(err); bannerEl.scrollIntoView?.({ block: 'nearest' }); };
     let machines = [];
     let tickets = [];
     let eligibility = [];
@@ -55,7 +59,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: 'Makine DURUŞ olarak işaretlendi.' });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     const severitySelects = new Map();
@@ -83,7 +87,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: 'Makine BEKLEMEDEN üretime döndü (bakım testi gerekmez).' });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     async function handleEnterCondition(machineId, target) {
@@ -97,7 +101,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: message });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     const testNotesInputs = new Map();
@@ -117,7 +121,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: `Bakım kaydı şimdi: ${TICKET_TR[to]?.[0] ?? to}.` });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     async function handleTest(ticketId, result) {
@@ -128,7 +132,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     function ticketActions(t) {
@@ -177,15 +181,13 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: 'Makine SERVİSE DÖNDÜ (yetkili test geçti, makine kullanılabilir).' });
         }
         catch (err) {
-            await renderMaintenanceScreen(container, deps, { kind: 'error', text: errorText(err) });
+            fail(err);
         }
     }
     const UNKNOWN_ELIGIBILITY = { eligible: false, label: 'BAKIM', returnPath: 'AUTHORIZED_TEST_REQUIRED', reason: 'ELIGIBILITY_UNKNOWN' };
     // Fail-closed: a machine missing from the canonical eligibility list is treated as NOT eligible.
     const eligibilityOf = (m) => eligibility.find((e) => e.machineId === m.id) ?? UNKNOWN_ELIGIBILITY;
     const machineName = (id) => machines.find((m) => m.id === id)?.code ?? 'Makine';
-    const n = (st) => machines.filter((m) => m.status === st).length;
-    const openTickets = tickets.filter((t) => t.status !== 'CLOSED').length;
     const mkBtn = (cls, testid, machineId, label, onClick) => h('button', { type: 'button', class: cls, 'data-testid': testid, 'data-machine-id': machineId, onClick }, label);
     /** Kompakt düzen: makine başına TEK ana işlem + "Diğer işlemler" açılır listesi (devasa buton yığını yok). */
     const mainAction = (m, el) => {
@@ -212,59 +214,37 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         }
         return items.length ? h('details', { class: 'more', 'data-testid': 'machine-more' }, h('summary', {}, 'Diğer işlemler'), h('div', { class: 'acts-more' }, ...items)) : null;
     };
-    const screen = (h("div", { class: "maintenance-screen kd" },
-        h("style", null, DS_CSS + '.kd .mrow{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr);gap:12px;align-items:center}.kd .mrow .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}.kd details.more{position:relative}.kd details.more>summary{cursor:pointer;list-style:none;min-height:36px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:700}.kd details.more>summary::-webkit-details-marker{display:none}.kd details.more[open]>summary{background:#273449}.kd .acts-more{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:10px;border:1px solid #1e293b;border-radius:10px;background:#0b1220}.kd .mrow.down{border-left:4px solid #dc2626;padding-left:10px}.kd .mrow.maint{border-left:4px solid #3b82f6;padding-left:10px}.kd .mrow.hold{border-left:4px solid #d97706;padding-left:10px}.kd .mrow.up{border-left:4px solid #16a34a;padding-left:10px}@media(max-width:700px){.kd .mrow{grid-template-columns:1fr}}'),
-        h("h1", { "data-testid": "maintenance-heading" }, "Bak\u0131m / Makine Sa\u011Fl\u0131\u011F\u0131"),
-        banner ? (h("div", { class: `banner ${banner.kind}`, "data-testid": "maintenance-banner", "data-kind": banner.kind }, banner.text)) : null,
-        loadError ? (h("div", { class: "banner error", "data-testid": "maintenance-load-error" },
-            "Y\u00FCklenemedi: ",
-            loadError)) : (h(Fragment, null,
-            h("div", { class: "head" }, h("a", { class: "btn primary", href: "#/tara", "data-testid": "maintenance-scan" }, "QR okut"), h("a", { class: "btn ghost", href: "#/etiket-tezgahlar", "data-testid": "maintenance-labels" }, "Tezg\u00E2h QR etiketleri")),
-            h("div", { class: "panel", "data-testid": "machines-table" },
-                h("h2", null, "Makineler"),
-                h("div", { "data-testid": "machines-tbody" },
-                    machines.length === 0 ? h("div", { class: "empty" }, "Kay\u0131tl\u0131 makine yok.") : null,
-                    machines.map((m) => {
-                        const st = MACHINE_TR[m.status] ?? [m.status, ''];
-                        const el = eligibilityOf(m);
-                        const cls = m.status === 'DOWN' ? 'down' : m.status === 'MAINTENANCE' ? 'maint' : m.status === 'HOLD' ? 'hold' : 'up';
-                        return (h("div", { class: `item mrow ${cls}`, "data-testid": "machine-row", "data-machine-id": m.id, "data-machine-code": m.code },
-                            h("div", null,
-                                h("div", null,
-                                    h("b", { "data-testid": "machine-code" }, m.code),
-                                    " ",
-                                    h("span", { class: "mut", "data-testid": "machine-name" }, m.name)),
-                                h("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center" },
-                                    h("span", { class: "mut", style: "font-size:11px" }, "Kay\u0131tl\u0131 (idari) durum:"),
-                                    h("span", { class: `pill ${st[1]}`, "data-testid": "machine-status", "data-code": m.status }, st[0]),
-                                    h("span", { class: `pill ${el.eligible ? 'ok' : 'warn'}`, "data-testid": "machine-eligibility", "data-eligible": String(el.eligible), "data-return-path": el.returnPath }, el.label),
-                                    cncBy.has(m.code) ? h("span", { class: "mut", "data-testid": "machine-cnc", "data-cnc-headline": machineStateOf({ status: 'UP', active: [], cnc: cncBy.get(m.code) }).headline },
-                                        h("span", { title: "Fiziksel CNC bilgisi bak\u0131m kayd\u0131ndan ayr\u0131d\u0131r; bak\u0131m kap\u0131lar\u0131n\u0131 de\u011Fi\u015Ftirmez." }, "CNC kontrol\u00FC (fiziksel): "),
-                                        h("b", null, HEADLINE_TR[machineStateOf({ status: 'UP', active: [], cnc: cncBy.get(m.code) }).headline])) : null,
-                                    h("span", { class: "mut" },
-                                        "Toplam duru\u015F: ",
-                                        h("span", { "data-testid": "machine-down-minutes" }, String(m.totalDownMinutes)),
-                                        " dk")),
-                                h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;align-items:center;font-size:12px", class: "mut" },
-                                    h("span", { "data-testid": "machine-open-tickets", "data-count": String(tickets.filter((t) => t.machineId === m.id && t.status !== 'CLOSED').length) },
-                                        "A\u00E7\u0131k bak\u0131m kayd\u0131: ",
-                                        String(tickets.filter((t) => t.machineId === m.id && t.status !== 'CLOSED').length)),
-                                    m.downSince ? h("span", { "data-testid": "machine-down-since" },
-                                        "Duru\u015F ba\u015Flang\u0131c\u0131: ",
-                                        formatStamp(m.downSince)) : null,
-                                    h("a", { href: passportHref('MACHINE', m.id), "data-testid": "machine-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none" }, "Pasaport \u2192"),
-                                    h("a", { href: stationHref(m.code), "data-testid": "machine-station", style: "color:#67e8f9;font-weight:700;text-decoration:none" }, "Tezg\u00E2h sayfas\u0131 \u2192"))),
-                            h("div", { class: "acts" },
-                                reasonInputFor(m.id),
-                                m.status === 'UP' || m.status === 'HOLD' ? severityFor(m.id) : null,
-                                mainAction(m, el),
-                                moreActions(m, el))));
-                    }))),
-            deps.api.calendar ? createMaintenancePlanPanel({ api: deps.api, machines }) : null,
-            deps.api.coolantStatus ? createCoolantOverview({ api: deps.api }) : null,
-            deps.spares ? createSpareSummary({ api: deps.spares }) : null,
-            deps.reports ? createMaintenanceReports({ api: deps.reports }) : null,
-            h("div", { class: "panel", "data-testid": "tickets-table" },
+    const openOf = (id) => tickets.filter((t) => t.machineId === id && t.status !== 'CLOSED').length;
+    const ACTION_TR = { RESUME_FROM_HOLD: 'Üretime döndür', AUTHORIZED_TEST_REQUIRED: 'Servise döndür' };
+    let openRow = null;
+    const link = (testid, href, text) => h('a', { href, 'data-testid': testid, class: 'mt-l' }, text);
+    /** Tek satır = tek tezgâh. Neden, önem ve diğer işlemler yalnız düğmeye basınca satırın altında açılır. */
+    const machineRow = (m) => {
+        const st = MACHINE_TR[m.status] ?? [m.status, ''], el = eligibilityOf(m), open = openOf(m.id), same = (m.status === 'UP') === el.eligible;
+        const cnc = cncBy.has(m.code) ? machineStateOf({ status: 'UP', active: [], cnc: cncBy.get(m.code) }).headline : null;
+        const form = h('div', { class: 'mt-f', 'data-testid': 'machine-form' });
+        const act = h('button', { type: 'button', class: m.status === 'UP' ? 'ghost' : 'okb', 'data-testid': 'machine-act', 'aria-expanded': 'false' }, ...(ACTION_TR[el.returnPath] ? [ACTION_TR[el.returnPath]] : m.status === 'UP' || m.status === 'HOLD' ? ['Arıza', h('span', { class: 'mt-w' }, ' bildir')] : ['İşlem']));
+        const row = h('div', { class: `mrow ${m.status === 'DOWN' ? 'down' : m.status === 'MAINTENANCE' ? 'maint' : m.status === 'HOLD' ? 'hold' : 'up'}`, 'data-testid': 'machine-row', 'data-machine-id': m.id, 'data-machine-code': m.code },
+            h('div', { class: 'mt-c' }, h('b', { 'data-testid': 'machine-code' }, m.code), h('span', { class: 'mut mt-n', 'data-testid': 'machine-name', title: m.name }, m.name)),
+            h('div', { class: 'mt-s' }, h('span', { class: `pill ${st[1]}${m.status === 'UP' ? ' mt-up' : ''}`, title: 'Kayıtlı (idari) durum', 'data-testid': 'machine-status', 'data-code': m.status }, st[0]),
+                h('span', { class: `pill ${el.eligible ? 'ok' : 'warn'}`, hidden: same, 'data-testid': 'machine-eligibility', 'data-eligible': String(el.eligible), 'data-return-path': el.returnPath }, el.label)),
+            h('div', { class: 'mut mt-x' }, cnc ? h('span', { 'data-testid': 'machine-cnc', 'data-cnc-headline': cnc, title: 'CNC kontrolü (fiziksel). Bakım kaydından ayrıdır; bakım kapılarını değiştirmez.' }, 'CNC: ', h('b', {}, HEADLINE_TR[cnc])) : null),
+            h('div', { class: 'mut mt-o' }, h('span', { 'data-testid': 'machine-open-tickets', 'data-count': String(open), class: open ? 'mt-hot' : '' }, open ? `${open} açık kayıt` : 'Açık kayıt yok')),
+            h('div', { class: 'mut mt-x' }, m.downSince ? h('span', { 'data-testid': 'machine-down-since', class: 'mt-hot', title: `Duruş başlangıcı: ${formatStamp(m.downSince)}` }, `${elapsedText(m.downSince)} duruyor`)
+                : h('span', {}, 'Toplam duruş ', h('span', { 'data-testid': 'machine-down-minutes' }, String(m.totalDownMinutes)), ' dk')),
+            h('div', { class: 'mt-x mt-k' }, link('machine-station', stationHref(m.code), 'Tezgâh sayfası'), link('machine-passport', passportHref('MACHINE', m.id), 'Pasaport')),
+            h('div', { class: 'mt-a' }, act), form);
+        act.addEventListener('click', () => {
+            const on = openRow !== row;
+            if (openRow) { openRow.classList.remove('open'); openRow.querySelector('[data-testid="machine-act"]').setAttribute('aria-expanded', 'false'); openRow.querySelector('[data-testid="machine-form"]').replaceChildren(); }
+            openRow = on ? row : null;
+            if (!on) return;
+            form.append(...[reasonInputFor(m.id), m.status === 'UP' || m.status === 'HOLD' ? severityFor(m.id) : null, mainAction(m, el), moreActions(m, el)].filter(Boolean));
+            row.classList.add('open'); act.setAttribute('aria-expanded', 'true'); reasonInputFor(m.id).focus();
+        });
+        return row;
+    };
+    const ticketsPanel = h("div", { class: "panel", "data-testid": "tickets-table" },
                 h("h2", null, "Bak\u0131m kay\u0131tlar\u0131"),
                 h("div", { "data-testid": "tickets-tbody" },
                     tickets.length === 0 ? h("div", { class: "empty" }, "A\u00E7\u0131k bak\u0131m kayd\u0131 yok.") : null,
@@ -280,6 +260,18 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                             h("span", { class: "mut", "data-testid": "ticket-created", style: "font-size:12px" }, formatStamp(t.createdAt)),
                             h("a", { href: passportHref('MAINTENANCE_TICKET', t.id), "data-testid": "ticket-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none;font-size:12px" }, "Pasaport \u2192"),
                             h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.notes ? noteFold(t) : null, deps.spares ? partsFold(t) : null, deps.photos ? photoFold(t) : null));
-                    })))))));
+                    })));
+    const machinesPanel = h('div', { class: 'panel mt-p', 'data-testid': 'machines-table' },
+        h('div', { class: 'mt', 'data-testid': 'machines-tbody' }, machines.length === 0 ? h('div', { class: 'empty' }, 'Kayıtlı makine yok.') : null, ...machineOrder(machines).map(machineRow)));
+    const tabs = loadError ? null : createMaintenanceTabs({ deps, machines, tickets, panels: {
+            makineler: () => machinesPanel, kayitlar: () => ticketsPanel,
+            plan: deps.api.calendar ? (api) => createMaintenancePlanPanel({ api, machines }) : null,
+            bor: deps.api.coolantStatus ? (api) => createCoolantOverview({ api }) : null,
+            depo: deps.spares ? (api, spares) => createSpareSummary({ api: spares }) : null,
+            rapor: deps.reports ? () => createMaintenanceReports({ api: deps.reports }) : null,
+        } });
+    const screen = h('div', { class: 'maintenance-screen kd' }, h('style', {}, DS_CSS + MACHINE_TABLE_CSS),
+        h('div', { class: 'head mt-h' }, h('h1', { class: 'grow', 'data-testid': 'maintenance-heading' }, 'Bakım'), h('a', { class: 'btn primary', href: '#/tara', 'data-testid': 'maintenance-scan' }, 'QR okut'), h('a', { class: 'btn ghost mt-lb', href: '#/etiket-tezgahlar', 'data-testid': 'maintenance-labels' }, 'QR etiketleri')),
+        bannerEl, loadError ? h('div', { class: 'banner error', 'data-testid': 'maintenance-load-error' }, 'Yüklenemedi: ', loadError) : tabs);
     mount(container, screen);
 }
