@@ -17,6 +17,7 @@ import { createCoolantOverview } from '../routineCare.js';
 import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
 import { createCalibrationPanel, createTicketSheet } from '../ticketSheet.js';
+import { createJobList } from '../machineJobs.js';
 import { createMaintenanceTabs, MACHINE_TABLE_CSS, machineOrder, elapsedText } from '../maintenanceCockpit.js';
 function errorText(err) {
     return sharedErrorText(err);
@@ -224,15 +225,22 @@ export async function renderMaintenanceScreen(container, deps, banner) {
     const openOf = (id) => tickets.filter((t) => t.machineId === id && t.status !== 'CLOSED').length;
     const ACTION_TR = { RESUME_FROM_HOLD: 'Üretime döndür', AUTHORIZED_TEST_REQUIRED: 'Servise döndür' };
     let openRow = null;
+    const jobBadges = new Map();
+    const faultHref = (code) => `${stationHref(code)}&ac=ariza`;
+    /** Tezgâh satırındaki "· 3 iş": sayı iş listesinin kendi okumasından gelir. */
+    const paintBadges = (d) => { for (const [id, a] of jobBadges) { const rows = (d?.rows ?? []).filter((r) => r.machineId === id); a.hidden = !rows.length; a.textContent = `${rows.length} iş`; a.dataset.tone = rows.some((r) => r.overdue || r.priority === 'URGENT') ? 'bad' : ''; } };
+    let onlyTest = new URLSearchParams((window.location.hash ?? '').split('?')[1] ?? '').get('d') === 'test';
     const link = (testid, href, text) => h('a', { href, 'data-testid': testid, class: 'mt-l' }, text);
     /** Tek satır = tek tezgâh. Neden, önem ve diğer işlemler yalnız düğmeye basınca satırın altında açılır. */
     const machineRow = (m) => {
+        const badge = h('a', { class: 'mt-j', hidden: true, 'data-testid': 'machine-jobs', href: `${stationHref(m.code)}&ac=is`, title: 'Sıradaki işler' });
+        jobBadges.set(m.id, badge);
         const st = MACHINE_TR[m.status] ?? [m.status, ''], el = eligibilityOf(m), open = openOf(m.id), same = (m.status === 'UP') === el.eligible;
         const cnc = cncBy.has(m.code) ? machineStateOf({ status: 'UP', active: [], cnc: cncBy.get(m.code) }).headline : null;
         const form = h('div', { class: 'mt-f', 'data-testid': 'machine-form' });
         const act = h('button', { type: 'button', class: m.status === 'UP' ? 'ghost' : 'okb', 'data-testid': 'machine-act', 'aria-expanded': 'false' }, ...(ACTION_TR[el.returnPath] ? [ACTION_TR[el.returnPath]] : m.status === 'UP' || m.status === 'HOLD' ? ['Arıza', h('span', { class: 'mt-w' }, ' bildir')] : ['İşlem']));
         const row = h('div', { class: `mrow ${m.status === 'DOWN' ? 'down' : m.status === 'MAINTENANCE' ? 'maint' : m.status === 'HOLD' ? 'hold' : 'up'}`, 'data-testid': 'machine-row', 'data-machine-id': m.id, 'data-machine-code': m.code },
-            h('div', { class: 'mt-c' }, h('b', { 'data-testid': 'machine-code' }, m.code), h('span', { class: 'mut mt-n', 'data-testid': 'machine-name', title: m.name }, m.name)),
+            h('div', { class: 'mt-c' }, h('b', { 'data-testid': 'machine-code' }, m.code), badge, h('span', { class: 'mut mt-n', 'data-testid': 'machine-name', title: m.name }, m.name)),
             h('div', { class: 'mt-s' }, h('span', { class: `pill ${st[1]}${m.status === 'UP' ? ' mt-up' : ''}`, title: 'Kayıtlı (idari) durum', 'data-testid': 'machine-status', 'data-code': m.status }, st[0]),
                 h('span', { class: `pill ${el.eligible ? 'ok' : 'warn'}`, hidden: same, 'data-testid': 'machine-eligibility', 'data-eligible': String(el.eligible), 'data-return-path': el.returnPath }, el.label)),
             h('div', { class: 'mut mt-x' }, cnc ? h('span', { 'data-testid': 'machine-cnc', 'data-cnc-headline': cnc, title: 'CNC kontrolü (fiziksel). Bakım kaydından ayrıdır; bakım kapılarını değiştirmez.' }, 'CNC: ', h('b', {}, HEADLINE_TR[cnc])) : null),
@@ -251,8 +259,15 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         });
         return row;
     };
+    // KMI-050: menüdeki "Yetkili test" yalnız test bekleyenleri açar; satırlar silinmez, gizlenir (yazılan not kaybolmaz).
+    const testBar = h('div', { class: 'acts-more', 'data-testid': 'tickets-test-only' }, h('b', {}, 'Yalnız yetkili test bekleyenler'), h('button', { type: 'button', class: 'ghost', 'data-testid': 'tickets-show-all', onClick: () => { window.history.replaceState(null, '', '#/bakim?b=kayitlar'); window.dispatchEvent(new window.Event('kmi:view')); showAllTickets(); } }, 'Hepsini göster'));
+    const noTest = h('div', { class: 'empty', 'data-testid': 'tickets-no-test' }, 'Test bekleyen kayıt yok.');
+    const paintTickets = () => { testBar.hidden = !onlyTest; noTest.hidden = !onlyTest || tickets.some((t) => t.status === 'TEST_PENDING'); for (const r of ticketsPanel.querySelectorAll('[data-testid="ticket-row"]')) r.hidden = onlyTest && tickets.find((t) => t.id === r.dataset.ticketId)?.status !== 'TEST_PENDING'; };
+    const showAllTickets = () => { onlyTest = false; paintTickets(); };
+    const faultPanel = () => h('div', { class: 'panel', 'data-testid': 'fault-pick' }, h('h2', {}, 'Arıza bildir: tezgâhı seçin'), h('div', { class: 'af' }, ...[...machines].sort((a, b) => a.code.localeCompare(b.code, 'tr', { numeric: true })).map((m) => h('a', { href: faultHref(m.code), 'data-testid': 'fault-machine', 'data-off': String(m.status !== 'UP') }, m.code, h('small', {}, m.status === 'UP' ? m.name : MACHINE_TR[m.status]?.[0] ?? m.status)))));
     const ticketsPanel = h("div", { class: "panel", "data-testid": "tickets-table" },
                 h("h2", null, "Bak\u0131m kay\u0131tlar\u0131"),
+                testBar, noTest,
                 h("div", { "data-testid": "tickets-tbody" },
                     tickets.length === 0 ? h("div", { class: "empty" }, "A\u00E7\u0131k bak\u0131m kayd\u0131 yok.") : null,
                     tickets.map((t) => {
@@ -270,15 +285,16 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                     })));
     const machinesPanel = h('div', { class: 'panel mt-p', 'data-testid': 'machines-table' },
         h('div', { class: 'mt', 'data-testid': 'machines-tbody' }, machines.length === 0 ? h('div', { class: 'empty' }, 'Kayıtlı makine yok.') : null, ...machineOrder(machines).map(machineRow)));
-    const tabs = loadError ? null : createMaintenanceTabs({ deps, machines, tickets, panels: {
-            makineler: () => machinesPanel, kayitlar: () => ticketsPanel,
+    paintTickets();
+    const tabs = loadError ? null : createMaintenanceTabs({ deps, machines, tickets, onTab: (k) => { if (k === 'kayitlar') showAllTickets(); }, panels: {
+            makineler: () => machinesPanel, ariza: () => faultPanel(), isler: deps.jobs ? (api, spares, jobs) => h('div', { class: 'panel' }, createJobList({ api: jobs, onData: paintBadges }).el) : null, kayitlar: () => ticketsPanel,
             plan: deps.api.calendar ? (api) => h('div', {}, createMaintenancePlanPanel({ api, machines }), deps.assets ? createCalibrationPanel({ api: deps.assets }) : null) : null,
             bor: deps.api.coolantStatus ? (api) => createCoolantOverview({ api }) : null,
             depo: deps.spares ? (api, spares) => createSpareSummary({ api: spares }) : null,
             rapor: deps.reports ? () => createMaintenanceReports({ api: deps.reports }) : null,
         } });
     const screen = h('div', { class: 'maintenance-screen kd' }, h('style', {}, DS_CSS + MACHINE_TABLE_CSS),
-        h('div', { class: 'head mt-h' }, h('h1', { class: 'grow', 'data-testid': 'maintenance-heading' }, 'Bakım'), h('a', { class: 'btn primary', href: '#/tara', 'data-testid': 'maintenance-scan' }, 'QR okut'), h('a', { class: 'btn ghost mt-lb', href: '#/etiket-tezgahlar', 'data-testid': 'maintenance-labels' }, 'QR etiketleri')),
+        h('div', { class: 'head mt-h' }, h('h1', { class: 'grow', 'data-testid': 'maintenance-heading' }, 'Bakım'), h('a', { class: 'btn danger', href: '#/bakim?b=ariza', 'data-testid': 'maintenance-fault' }, 'Arıza bildir'), h('a', { class: 'btn primary', href: '#/tara', 'data-testid': 'maintenance-scan' }, 'QR okut'), h('a', { class: 'btn ghost mt-lb', href: '#/etiket-tezgahlar', 'data-testid': 'maintenance-labels' }, 'QR etiketleri')),
         bannerEl, loadError ? h('div', { class: 'banner error', 'data-testid': 'maintenance-load-error' }, 'Yüklenemedi: ', loadError) : tabs);
     mount(container, screen);
 }

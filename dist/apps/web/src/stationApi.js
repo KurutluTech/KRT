@@ -9,6 +9,7 @@ export function createStationApi(client, session) {
         ...photoApi(client, session),
         ...noteApi(client, session),
         ...ticketApi(client, session),
+        ...jobApi(client, session),
         ...spareApi(client, session),
         ...timelineApi(client, session),
         station: (code) => rpc('machine_station', { p_code: code }),
@@ -31,6 +32,15 @@ export function noteApi(client, session) {
         note: (ticketId) => rpc('maintenance_note_get', { p_ticket: ticketId }),
         noteSave: (ticketId, version, p) => rpc('maintenance_note_save', { p_ticket: ticketId, p_version: version, p }),
         memory: (machineId, query, exclude) => rpc('fault_memory', { p_machine: machineId, p_query: query, p_exclude: exclude }),
+    };
+}
+/** Tezgâhın sıradaki işleri (r55). machineId null: bütün tezgâhlar. Kim değiştirebilir: sunucu denetler. */
+export function jobApi(client, session) {
+    const rpc = (fn, args) => client.rpc(fn, args, session);
+    return {
+        jobs: (machineId) => rpc('machine_job_list', { p_machine: machineId }),
+        jobSave: (id, machineId, version, p, request) => rpc('machine_job_save', { p_id: id, p_machine: machineId, p_version: version, p, p_request: request }),
+        jobClose: (id, version, status, note) => rpc('machine_job_close', { p_id: id, p_version: version, p_status: status, p_note: note }),
     };
 }
 /** Bakım iş emri kartı (r54). Atama yetkisini sunucu denetler (PUANTAJ_MANAGE). */

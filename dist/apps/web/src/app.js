@@ -225,7 +225,7 @@ import { IDLE_LIMIT_MS, deviceProfile, idleGuardApplies, resolveDeviceMode } fro
 import { rememberProduct } from './lastProduct.js';
 import { REMEMBER_DAYS, adoptRemembered, forget, readRemembered, startRemember, tokenAlive, updateRemembered } from './rememberSession.js';
 import { scanTarget } from '../../../packages/domain/src/stationLink.js';
-import { createStationApi, noteApi, photoApi, spareApi, ticketApi } from './stationApi.js';
+import { createStationApi, jobApi, noteApi, photoApi, spareApi, ticketApi } from './stationApi.js';
 import { renderSpareDepotScreen } from './screens/SpareDepotScreen.js';
 import { renderMachineStationScreen } from './screens/MachineStationScreen.js';
 import { renderMachineLabelsScreen } from './screens/MachineLabelsScreen.js';
@@ -314,6 +314,15 @@ function downloadText(name, text) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/** Sol menüde bulunulan işlevi işaretler; aynı adresli satırlardan yalnız ilki. */
+function markFunctions(host) {
+    let done = false;
+    for (const a of host.querySelectorAll('a.nfi')) {
+        const on = !done && a.getAttribute('href') === location.hash;
+        done ||= on;
+        on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    }
+}
 function galleryDeps(c, s, withBoard = false) {
     const pc = createPassportCardsApi(c, s);
     const activeWork = async () => {
@@ -324,7 +333,7 @@ function galleryDeps(c, s, withBoard = false) {
                 m[r.operatorId] = (m[r.operatorId] ?? 0) + 1;
         return m;
     };
-    return { faces: (t) => pc.faces(t), content: (v) => pc.content(v), activeWork, ...(withBoard ? { board: () => createLiveApi(c, s).board('OFFICE'), cncStates: () => createLiveApi(c, s).cncStates() } : {}) };
+    return { faces: (t) => pc.faces(t), content: (v) => pc.content(v), activeWork, ...(withBoard ? { jobs: () => jobApi(c, s).jobs(null), board: () => createLiveApi(c, s).board('OFFICE'), cncStates: () => createLiveApi(c, s).cncStates() } : {}) };
 }
 export const ROUTES = [
     {
@@ -418,7 +427,7 @@ export const ROUTES = [
     },
     { path: '/giris-cikislarim', label: 'Giriş-çıkışlarım', group: 'Saha', inMenu: true, render: (el, c, s) => renderMyAttendanceScreen(el, createGeckoApi(c, s), { today: istanbulToday() }) },
     { path: '/rozetlerim', label: 'Rozetlerim', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderBadgesScreen(el, createBadgesApi(c, s), { personnelId: q.get('kisi') }) },
-    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), photos: photoApi(c, s), notes: noteApi(c, s), spares: spareApi(c, s), sheets: ticketApi(c, s), assets: createAssetApi(c, s), reports: createReportsApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
+    { path: '/bakim', label: 'Bakım / Makine Sağlığı', group: 'Saha', inMenu: true, render: (el, c, s) => renderMaintenanceScreen(el, { api: createMaintenanceApi(c, s), photos: photoApi(c, s), notes: noteApi(c, s), jobs: jobApi(c, s), spares: spareApi(c, s), sheets: ticketApi(c, s), assets: createAssetApi(c, s), reports: createReportsApi(c, s), cncStates: () => createLiveApi(c, s).cncStates() }) },
     { path: '/kalite', label: 'Kalite Masası (karar kuyruğu)', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => renderQualityDesk(el, createQualityDeskApi(c, s), { can: (x) => a.actions.includes(x), initialKind: q.get('k') }) },
     { path: '/sevkiyat', label: 'Sevkiyat / Lojistik', group: 'Saha', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'SEVKIYAT') },
     { path: '/bakim-depo', label: 'Bakım Deposu (yedek parça)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderSpareDepotScreen(el, spareApi(c, s), { bin: q?.get('raf') ?? null, query: q?.get('ara') ?? '', create: q?.get('ad') ? { name: q.get('ad'), partNo: q.get('no') } : null }) },
@@ -948,6 +957,11 @@ export async function startApp(root, opts = {}) {
         const sideEl = h('aside', { class: `kmi-side${collapsed0 ? ' collapsed' : ''}${collapsed0 && sidePeek ? ' peek' : ''}`, 'data-testid': 'app-sidebar', 'aria-label': 'Ana gezinme' }, h('div', { class: 'kmi-side-head' }, h('a', { class: 'b', href: '#/', 'data-testid': 'app-side-home', title: BRAND }, h('img', { src: './assets/kurutlu-k-symbol-white.png', alt: 'Kurutlu' }), h('span', { class: 't' }, h('i', {}, 'KURUTLU'), h('b', {}, 'Performance Center'))), h('button', { type: 'button', class: 'kmi-side-collapse', 'data-testid': 'app-side-collapse', 'aria-label': collapsed0 ? 'Menüyü genişlet' : 'Menüyü daralt', title: collapsed0 ? 'Genişlet' : 'Daralt',
             onClick: () => { const now = !sideEl.classList.contains('collapsed'); sideEl.classList.toggle('collapsed', now); writeCollapsed(now); document.documentElement.style.setProperty('--kmi-side-w', now ? '84px' : '300px'); collBtn.setAttribute('aria-label', now ? 'Menüyü genişlet' : 'Menüyü daralt'); collBtn.replaceChildren(icon(now ? 'chevrons-right' : 'chevrons-left', 16)); } }, icon(collapsed0 ? 'chevrons-right' : 'chevrons-left', 16))), navHost);
         const collBtn = sideEl.querySelector('[data-testid="app-side-collapse"]');
+        // r55: bulunulan adrese yeniden tıklanınca tarayıcı olay üretmez ve menü "çalışmıyor" görünür; sayfa yeniden açılır.
+        const reopen = (e) => { const a = e.target.closest?.('a[href^="#/"]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.getAttribute('href') !== location.hash)
+            return; e.preventDefault(); window.dispatchEvent(new HashChangeEvent('hashchange')); };
+        sideEl.addEventListener('click', reopen);
+        drawerBack.addEventListener('click', reopen);
         // collapsed rail: a gate click opens the page list as a flyout (peek); it closes on outside click, Escape or after choosing a page
         const closePeek = () => { sidePeek = false; sideEl.classList.remove('peek'); };
         // r19: sayfa adresi (hash) başka yoldan değişse bile (ör. "İlgili ekrana git" bağlantısı, geri tuşu) açık çekmece/yan menü kapanır; oturum ve veri etkilenmez.
@@ -1057,10 +1071,12 @@ export async function startApp(root, opts = {}) {
             }
             return gs;
         };
+        // r55: menüde yeri olmayan tezgâh sayfası Bakım bölümünü açık tutar (önceden menü başka bölüme atlıyordu)
+        const navPath = ['/tezgah', '/etiket-tezgahlar'].includes(path) && canOpen('/bakim', access) ? '/bakim' : path;
         const initialGate = () => {
             const gs = gatesNow();
             const deptId = path === '/departman' ? new URLSearchParams(location.hash.split('?')[1] ?? '').get('d') ?? undefined : undefined;
-            const want = operatorSimple && gs[0]?.sections[0]?.id === 'mine' && gs[0].sections[0].items.some((i) => i.path === path) ? 'me' : deptId ? gateOfWorkspace(deptId) : gateOfPath(path);
+            const want = operatorSimple && gs[0]?.sections[0]?.id === 'mine' && gs[0].sections[0].items.some((i) => i.path === path) ? 'me' : deptId ? gateOfWorkspace(deptId) : gateOfPath(navPath);
             if (path === '/' && navState.last) {
                 const g = gateOfWorkspace(navState.last);
                 if (gs.some((x) => x.id === g))
@@ -1082,7 +1098,7 @@ export async function startApp(root, opts = {}) {
                         sd.classList.add('peek'); sidePeek = true; } }, gateIcon(g), h('span', { class: 'rl' }, g.short));
                 const rail = h('nav', { class: 'kmi-rail', 'aria-label': 'Ana kapılar', 'data-testid': 'app-rail' }, ...gs.map(railBtn));
                 const secs = sel?.sections ?? [];
-                const activeSec = secs.find((sct) => sct.items.some((i) => i.path === path)) ?? (path === '/departman' ? secs.find((sct) => sct.id === new URLSearchParams(location.hash.split('?')[1] ?? '').get('d')) : undefined);
+                const activeSec = secs.find((sct) => sct.items.some((i) => i.path === navPath)) ?? (path === '/departman' ? secs.find((sct) => sct.id === new URLSearchParams(location.hash.split('?')[1] ?? '').get('d')) : undefined);
                 const isOpen = (sct) => secs.length <= 2 || sct === activeSec || openSecs.has(`${sel?.id}:${sct.id}`);
                 const sectionEl = (sct) => {
                     const dh = deptHomeId(sct);
@@ -1112,6 +1128,7 @@ export async function startApp(root, opts = {}) {
                 };
                 const panel = h('div', { class: 'kmi-panel', 'data-testid': 'app-nav-panel', 'data-ws': sel?.id ?? '', 'data-gate': sel?.id ?? '' }, h('div', { class: 'ph', 'data-testid': 'app-nav-panel-title' }, sel?.title ?? ''), ...secs.map(sectionEl));
                 host.replaceChildren(rail, panel);
+                markFunctions(host);
             };
             draw();
         };
@@ -1271,6 +1288,7 @@ export async function startApp(root, opts = {}) {
         }
     };
     window.addEventListener('hashchange', () => void route());
+    window.addEventListener('kmi:view', () => markFunctions(root)); // ekran içi bölüm değişti: menüde bulunulan satır
     // OFFLINE POLICY (CONTINUATION-005 §6): losing the connection must never re-render the screen under the user's hands (typed values, a pending
     // request id). Only the offline bar changes. When the connection returns, the screen is reloaded ONLY if nothing has been typed into it.
     window.addEventListener('offline', () => {

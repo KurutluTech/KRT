@@ -13,6 +13,7 @@ import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { createTicketParts, stockPill } from '../spareStore.js';
 import { createTicketSheet } from '../ticketSheet.js';
+import { createJobList } from '../machineJobs.js';
 import { createMachineTimeline } from '../machineTimeline.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
@@ -274,6 +275,17 @@ export async function renderMachineStationScreen(container, api, opts) {
         });
         return el;
     }
+    /** Sıradaki işler: bir kez kurulur; sayfa yeniden çizilince yazılan form kaybolmaz. */
+    let jobs = null, jobPanel = null;
+    const jobBtn = btn('st-job-open', 'primary', '＋ Yapılacak iş', () => { jobPanel.open = true; jobPanel.scrollIntoView?.({ block: 'start' }); void jobs.add(); }, { hidden: 'hidden' });
+    function jobsPanel() {
+        if (!api.jobs) return '';
+        if (jobPanel) return jobPanel;
+        const sum = h('span', {}, 'Sıradaki işler'), warn = h('span', { 'data-testid': 'st-job-warn' });
+        jobs = createJobList({ api, machineId: d.machine.id, onData: (x) => { const n = x?.rows.length ?? 0, late = (x?.rows ?? []).filter((r) => r.overdue).length, urgent = (x?.rows ?? []).filter((r) => r.priority === 'URGENT').length; sum.textContent = x ? `Sıradaki işler${n ? ` · ${n}` : ''}` : 'Sıradaki işler · okunamadı'; warn.replaceChildren(...[late ? pill(`${late} gecikti`, 'bad') : null, urgent ? pill(`${urgent} acil`, 'bad') : null].filter(Boolean)); if (x?.machines[0]?.canEdit) jobBtn.removeAttribute('hidden'); if (n) jobPanel.open = true; } });
+        jobPanel = h('details', { class: 'panel', 'data-testid': 'station-jobs', ...(opts.open === 'is' ? { open: 'open' } : {}) }, h('summary', {}, sum, warn), jobs.el);
+        return jobPanel;
+    }
     function labelPanel() {
         const host = h('div', {});
         const el = panel('station-label', 'Etiket: QR ve NFC', false, h('a', { class: 'btn primary', 'data-testid': 'st-label', href: `#/etiket?tip=MACHINE&id=${d.machine.id}&baslik=${encodeURIComponent(`Tezgâh ${d.machine.code}`)}` }, 'QR etiketini bas'), ' ', h('a', { class: 'btn ghost', href: '#/etiket-tezgahlar', 'data-testid': 'st-label-all' }, 'Bütün tezgâhları bas'), host);
@@ -292,10 +304,12 @@ export async function renderMachineStationScreen(container, api, opts) {
         const quick = [
             d.can.report && ['UP', 'HOLD'].includes(m.status) ? btn('st-fault', 'danger', '⚠ Arıza bildir', () => setForm('fault'), { 'aria-expanded': String(form === 'fault') }) : null,
             d.can.report ? btn('st-cool-open', 'go', '💧 Bor yağı gir', () => setForm('cool'), { 'aria-expanded': String(form === 'cool') }) : null,
+            api.jobs ? jobBtn : null,
             btn('st-part-jump', 'ghost', '🔩 Parça ara', () => { const p = root.querySelector('[data-testid="station-parts"]'); p.open = true; p.scrollIntoView?.({ block: 'start' }); p.querySelector('input').focus(); }),
         ];
         root.replaceChildren(h('style', {}, CSS), head, info, h('div', { class: 'quick' }, ...quick), form === 'fault' ? faultForm() : form === 'cool' ? coolantForm() : '',
             openT.length ? h('div', { class: 'panel', 'data-testid': 'station-open' }, h('h2', {}, `Açık kayıt · ${openT.length}`), ...openT.map(ticketRow)) : '',
+            jobsPanel(),
             panel('station-plans', `Rutin bakım${late ? ` · ${late} iş bekliyor` : ''}`, late > 0, ...((d.plans ?? []).length ? d.plans.map(planRow) : [empty('Bu tezgâh için bakım planı girilmemiş.')])),
             partsPanel(),
             historyPanel(!openT.length && (d.history ?? []).length > 0),
@@ -305,5 +319,10 @@ export async function renderMachineStationScreen(container, api, opts) {
             (d.work ?? []).length ? panel('station-work', 'Şu anki iş', false, ...d.work.map((w) => h('div', { class: 'row' }, h('b', {}, w.product ?? `İş emri ${w.id.slice(0, 8)}`), h('span', { class: 'mut' }, `${w.qtyProduced ?? 0} / ${w.qtyPlanned} adet`)))) : '',
             canPart() ? labelPanel() : '');
     }
+    if (opts.open === 'ariza' && !d.limited) { // bakım menüsünden "Arıza bildir": form hazır açılır
+        if (d.can.report && ['UP', 'HOLD'].includes(d.machine.status)) form = 'fault';
+        else msg = { kind: 'info', text: d.can.report ? 'Bu tezgâh zaten duruyor; açık kaydı aşağıda.' : 'Bu tezgâhta arıza bildirme yetkiniz yok.' };
+    }
     draw();
+    if (opts.open === 'is') jobPanel?.scrollIntoView?.({ block: 'start' });
 }

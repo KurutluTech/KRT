@@ -65,15 +65,17 @@ export const DEPT_FUNCTIONS = {
         A('CAM–Takımhane hazırlığı', '/cam-kokpiti', { pkg: 'KMI-022', rel: 'r39' }),
     ],
     maint: [
+        // Ender Bey 19.12.2026: sarı (Kısmi) satırlar adıyla kalır; kanıtlanmadan yeşile dönmez, birleştirilmez.
         A('Tezgâhlar, arıza ve bakım kayıtları', '/bakim'),
-        P('Arıza bildirimi (tezgâh QR’ı · fotoğraf · geçmiş)', '/bakim', 'Ekranlar hazır; gerçek telefon ve etiketle henüz denenmedi.', 'KMI-048', { rel: 'r47' }),
+        P('Arıza bildirimi (tezgâh QR’ı · fotoğraf · geçmiş)', '/bakim', 'Ekranlar hazır; gerçek telefon ve etiketle henüz denenmedi.', 'KMI-048', { href: '?b=ariza', rel: 'r47' }),
+        A('Yapılacak işler (tezgâh tezgâh)', '/bakim', { href: '?b=isler' }),
         P('Bakım iş emri (müdahale · çözüm notu · parça)', '/bakim', 'Çözüm notu, parça, teknisyen atama ve etiket var; maliyet KMI-013 kapanınca.', 'KMI-049', { href: '?b=kayitlar', rel: 'r49' }),
-        A('Yetkili test ve servise dönüş', '/bakim', { href: '?b=kayitlar', pkg: 'KMI-050', rel: 'r44' }),
+        A('Yetkili test ve servise dönüş', '/bakim', { href: '?b=kayitlar&d=test', pkg: 'KMI-050', rel: 'r44' }),
         A('Önleyici bakım takvimi ve analitik', '/bakim', { href: '?b=plan', pkg: 'KMI-051', rel: 'r43' }),
         A('Bor yağı takibi', '/bakim', { href: '?b=bor', rel: 'r50' }),
         A('Bakım deposu (yedek parça)', '/bakim-depo', { rel: 'r51' }),
         A('Haftalık ve aylık bakım raporu', '/bakim', { href: '?b=rapor', rel: 'r52' }),
-        P('Bakım özeti (arıza · açık iş · gecikme · stok riski)', '/bakim', 'Özet, teknisyen atama ve ölçüm cihazı kalibrasyonu var; bakım kadrosu ve planlar henüz girilmedi.', 'KMI-047', { rel: 'r53' }),
+        P('Bakım özeti (arıza · açık iş · gecikme · stok riski)', '/bakim', 'Özet, teknisyen atama ve ölçüm cihazı kalibrasyonu var; bakım kadrosu ve planlar henüz girilmedi.', 'KMI-047', { href: '?b=ozet', rel: 'r53' }),
     ],
     wh: [
         A('Stok ve lotlar', '/depo'),

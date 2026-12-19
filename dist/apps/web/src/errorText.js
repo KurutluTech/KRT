@@ -70,6 +70,13 @@ export const ACTION_TR = {
 };
 // cross-cutting business refusals introduced with the release hardening (screen-specific texts stay in the screens)
 const BUSINESS_TR = [
+    [/^JOB_CHANGED/, 'Bu iş siz bakarken değişmiş; liste yenilendi. Son hâline bakıp yeniden deneyin.'],
+    [/^JOB_TITLE_REQUIRED/, 'Yapılacak işi yazın ya da hazır başlıklardan seçin.'],
+    [/^JOB_TEXT_TOO_LONG/, 'Metin çok uzun: iş en fazla 160, açıklama en fazla 1000 karakter olabilir.'],
+    [/^JOB_DATE_INVALID/, 'Tarih ya da saat geçersiz. Takvimden yeniden seçin.'],
+    [/^JOB_MARK_INVALID/, 'Öncelik ya da durum seçimi geçersiz. Sayfayı yenileyin.'],
+    [/^JOB_NOT_FOUND/, 'Bu iş bulunamadı. Sayfayı yenileyin.'],
+    [/^FORBIDDEN: MACHINE_JOBS/, 'Bu tezgâhın iş listesini yalnız bakım ve yönetim değiştirebilir.'],
     // KMI-013 (START / FINISH / zaman mühürlü iş akışı)
     [/^FORBIDDEN: START_RUN/, 'Bu iş emrini yalnız atanmış operatör veya planlamacı başlatabilir. İş emri başlamadı.'],
     [/^FORBIDDEN: FINISH_RUN/, 'Bu iş emrini yalnız atanmış operatör veya planlamacı bitirebilir. Kayıt yapılmadı.'],

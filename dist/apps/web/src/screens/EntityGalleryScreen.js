@@ -20,6 +20,8 @@ const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : 
 const withSnake = (o) => { const out = { ...o }; for (const [k, v] of Object.entries(o))
     out[k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = v; return out; };
 const norm = (s) => s.toLocaleLowerCase('tr-TR');
+/** "3 iş sırada (1 acil)" */
+const jobNote = (js) => { const hot = js.filter((j) => j.overdue || j.priority === 'URGENT').length; return js.length ? `${js.length} iş sırada${hot ? ` (${hot} acil/geciken)` : ''}` : null; };
 export async function renderEntityGalleryScreen(container, deps, opts) {
     const { kind } = opts;
     const cat = opts.catalog;
@@ -58,6 +60,7 @@ export async function renderEntityGalleryScreen(container, deps, opts) {
             activeWork = null;
         }
     }
+    const jobsRead = kind === 'MACHINE' && !cachedIn && deps.jobs ? Promise.resolve(deps.jobs()).catch(() => null) : null; // okunamazsa kart işsiz çizilir
     if (kind === 'MACHINE' && cachedIn)
         board = cachedIn.board;
     else if (kind === 'MACHINE' && deps.board) {
@@ -70,7 +73,8 @@ export async function renderEntityGalleryScreen(container, deps, opts) {
         }
     }
     if (kind === 'MACHINE')
-        container.__egCache = { faces, board };
+        container.__egCache = { faces, board, jobs: cachedIn ? cachedIn.jobs : await jobsRead };
+    const jobRows = kind === 'MACHINE' ? container.__egCache.jobs?.rows ?? [] : [];
     if (opts.__auto && !alive())
         return; // the user left while this read was in flight
     const nowIso = board?.generatedAt ?? new Date().toISOString();
@@ -92,7 +96,7 @@ export async function renderEntityGalleryScreen(container, deps, opts) {
                 sinceLabel: sinceText(str(x.down_since) ?? live?.since ?? null, nowIso) ? `${sinceText(str(x.down_since) ?? live?.since ?? null, nowIso)} süredir` : null,
                 conflictNote: ms.conflict ? 'Kayıt: kullanılamaz — ama aktif iş emri var' : null, shift: board?.shift ?? null,
                 wo: a ? { no: a.wo, product: a.productCode, operator: a.operator, planned: null, produced: null, scrap: null } : null, woCount: live?.active.length ?? 0,
-                alert: open > 0 ? `${open} açık bakım / arıza kaydı` : null });
+                alert: [open > 0 ? `${open} açık bakım / arıza kaydı` : null, jobNote(jobRows.filter((j) => j.machineId === f.id))].filter(Boolean).join(' · ') || null });
             fill = (src) => { const ico = node.querySelector('.mc-ico'); if (!ico)
                 return; ico.replaceChildren(h('img', { src, alt: f.title, loading: 'lazy', style: 'width:100%;height:100%;object-fit:cover;border-radius:10px;display:block', 'data-testid': 'ec-photo-img' })); ico.setAttribute('data-has-photo', 'true'); };
             if (live?.cnc)
