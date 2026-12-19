@@ -30,6 +30,8 @@ export const REPORT_CATALOG = [
     { code: 'SHIFT_PRODUCTION', titleTr: 'Vardiya üretimi (makine × vardiya)', domain: 'PRODUCTION', kind: 'PERIODIC', defaultParams: { days: 2 }, requiredAction: null, available: true },
     { code: 'OEE_LOSSES', titleTr: 'OEE kayıp dağılımı', domain: 'PRODUCTION', kind: 'PERIODIC', defaultParams: { days: 7 }, requiredAction: null, available: true },
     { code: 'MAINTENANCE_FAULTS', titleTr: 'Bakım ve arıza özeti', domain: 'MAINTENANCE', kind: 'PERIODIC', defaultParams: { days: 30 }, requiredAction: null, available: true },
+    { code: 'MAINTENANCE_WEEKLY', titleTr: 'Haftalık bakım raporu (geçen hafta)', domain: 'MAINTENANCE', kind: 'PERIODIC', defaultParams: {}, requiredAction: 'MAINTENANCE_TEST_RELEASE', available: true },
+    { code: 'MAINTENANCE_MONTHLY', titleTr: 'Aylık bakım raporu (geçen ay)', domain: 'MAINTENANCE', kind: 'PERIODIC', defaultParams: {}, requiredAction: 'MAINTENANCE_TEST_RELEASE', available: true },
     { code: 'QUALITY_SCRAP_BY_PRODUCT', titleTr: 'Ürün / operasyon bazında fire', domain: 'QUALITY', kind: 'PERIODIC', defaultParams: { days: 30 }, requiredAction: null, available: true },
     { code: 'CAPACITY_LOAD', titleTr: 'Makine kapasite yükü (önümüzdeki günler)', domain: 'PRODUCTION', kind: 'PERIODIC', defaultParams: { days: 7 }, requiredAction: null, available: true, family: 'PLANNING' },
     { code: 'STOCK_STATUS', titleTr: 'Stok durumu (hammadde + ürün)', domain: 'PURCHASING', kind: 'PERIODIC', defaultParams: {}, requiredAction: null, available: true, family: 'MATERIAL' },

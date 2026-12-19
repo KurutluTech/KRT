@@ -16,6 +16,7 @@ export function createReportsApi(client, session) {
             return defs;
         },
         runs: () => client.select('report_runs', { columns: 'id,report_code,params,status,missing,row_count,fingerprint,trigger,generated_at,formula_version', order: 'generated_at.desc', limit: 80 }, session),
+        maintenanceRuns: () => client.select('report_runs', { columns: 'id,report_code,trigger,generated_at', filters: { report_code: 'in.(MAINTENANCE_WEEKLY,MAINTENANCE_MONTHLY)' }, order: 'generated_at.desc', limit: 200 }, session),
         generate: (code, params) => client.rpc('generate_report', { p_code: code, p_params: params }, session),
         run: (id) => client.rpc('report_run', { p_id: id }, session),
         scheduleStatus: () => client.rpc('report_schedule_status', {}, session),

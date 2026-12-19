@@ -12,6 +12,7 @@ import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { createTicketParts, stockPill } from '../spareStore.js';
+import { createMachineTimeline } from '../machineTimeline.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
 import { fromBase64, showFile } from '../kx.js';
@@ -235,6 +236,12 @@ export async function renderMachineStationScreen(container, api, opts) {
         lazy(el, async () => host.replaceChildren(createMemoryPanel({ api, machineId: d.machine.id }).el));
         return el;
     }
+    function timelinePanel() {
+        const el = panel('station-timeline', 'Zaman çizelgesi: bütün olaylar', false);
+        el.addEventListener('toggle', () => { if (el.open && el.childElementCount === 1)
+            el.append(createMachineTimeline({ api, machineId: d.machine.id }).el); });
+        return el;
+    }
     function docsPanel() {
         const out = h('div', { 'data-testid': 'st-docs' }, 'Okunuyor…'), view = h('div', {});
         const el = panel('station-docs', 'Kılavuzlar ve belgeler', false, out, view, h('a', { href: passportHref('MACHINE', d.machine.id), 'data-testid': 'st-passport' }, 'Makine pasaportu (belge ekleme, teknik bilgi) →'));
@@ -287,6 +294,7 @@ export async function renderMachineStationScreen(container, api, opts) {
             partsPanel(),
             historyPanel(!openT.length && (d.history ?? []).length > 0),
             coolantPanel(),
+            timelinePanel(),
             docsPanel(),
             (d.work ?? []).length ? panel('station-work', 'Şu anki iş', false, ...d.work.map((w) => h('div', { class: 'row' }, h('b', {}, w.product ?? `İş emri ${w.id.slice(0, 8)}`), h('span', { class: 'mut' }, `${w.qtyProduced ?? 0} / ${w.qtyPlanned} adet`)))) : '',
             canPart() ? labelPanel() : '');

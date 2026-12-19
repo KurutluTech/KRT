@@ -372,6 +372,7 @@ const BUSINESS_TR = [
     [/^TOOLIST_RECHECK_PENDING/, 'Üretim başlatılamaz: takım listesi değişti; CAM/NC ve operasyon uygunluğunun yeniden kontrolü kaydedilmeli.'],
     [/^BACKDATING_REFUSED/, 'Geçmişe dönük değişiklik yapılamaz: geçmiş hesaplar eski parametre sürümüyle korunur. Geçerlilik başlangıcı bugün veya sonrası olmalı.'],
     [/^VALUE_OUT_OF_RANGE/, 'Değer izin verilen aralığın dışında (ör. çevrim süresi sıfırdan büyük, hazırlık süresi negatif olamaz).'],
+    [/^INVALID_GROUP/, 'Bu olay türü tanınmıyor. Sayfayı yenileyip yeniden deneyin.'],
     [/^INVALID_PERIOD/, 'Geçerlilik bitişi başlangıçtan önce olamaz.'],
     [/^ROUTING_PARAMETER_IMMEDIATE_ONLY/, 'Rota standardı (hazırlık / çevrim) bugünden geçerli olur; ileri tarihli veya bitişli değer verilemez.'],
     [/^NO_CHANGE/, 'Değişiklik yok: değer zaten bu.'],

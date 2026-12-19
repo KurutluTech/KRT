@@ -7,6 +7,7 @@ import { actionState, nextStepText, reasonError } from '../../../../packages/dom
 import { errorText } from '../errorText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createTicketParts } from '../spareStore.js';
+import { createMachineTimeline } from '../machineTimeline.js';
 import { KINDS, canOpenPassport, isKind, objectHref } from '../passport/registry.js';
 import { passportHeader, PASSPORT_HEADER_CSS } from '../passport/passportHeader.js';
 import { sectionNode } from '../passport/sections.js';
@@ -74,8 +75,11 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         return;
     if (state.kind === 'MAINTENANCE_TICKET' && tabKey === 'genel' && api.photos)
         body.append(h('div', { class: 'panel', 'data-testid': 'pp-ticket-photos' }, h('h2', {}, 'Fotoğraflar'), createPhotoPanel({ api, ticketId: state.id, status: cardData.statusCode })), ...(api.spareHistory ? [h('div', { class: 'panel', 'data-testid': 'pp-ticket-parts' }, h('h2', {}, 'Kullanılan parçalar'), createTicketParts({ api, ticketId: state.id }).el)] : [])); // r47: kaydın kendi dosyası
-    if (tabKey === 'zaman')
+    if (tabKey === 'zaman') {
+        if (state.kind === 'MACHINE' && api.machineTimeline)
+            body.append(h('div', { class: 'panel', 'data-testid': 'pp-machine-timeline' }, h('h2', {}, 'Bakım çizelgesi'), createMachineTimeline({ api, machineId: state.id }).el)); // r52
         await renderTimeline(body);
+    }
     else if (tabKey === 'iz') {
         if (!ctx.trace)
             body.appendChild(h('div', { class: 'panel', 'data-testid': 'setup-pending' }, 'İzlenebilirlik zinciri bu oturumda bağlı değil.'));

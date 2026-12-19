@@ -9,6 +9,7 @@ export function createStationApi(client, session) {
         ...photoApi(client, session),
         ...noteApi(client, session),
         ...spareApi(client, session),
+        ...timelineApi(client, session),
         station: (code) => rpc('machine_station', { p_code: code }),
         logScan: (code, source) => s.record(`KMI:MACHINE:${code}`, 'MACHINE', code, source, `ui-tez-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
         reportFault: (machineId, reason, severity) => rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }),
@@ -30,6 +31,10 @@ export function noteApi(client, session) {
         noteSave: (ticketId, version, p) => rpc('maintenance_note_save', { p_ticket: ticketId, p_version: version, p }),
         memory: (machineId, query, exclude) => rpc('fault_memory', { p_machine: machineId, p_query: query, p_exclude: exclude }),
     };
+}
+/** Tezgâh çizelgesi (r52). */
+export function timelineApi(client, session) {
+    return { machineTimeline: (machineId, group, before) => client.rpc('machine_timeline', { p_machine: machineId, p_group: group, p_before: before }, session) };
 }
 /** Bakım deposu (r51). Eldeki adet yalnız giriş, çıkış, sayım ve geri alma ile değişir. */
 export function spareApi(client, session) {
