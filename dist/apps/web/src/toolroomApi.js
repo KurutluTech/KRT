@@ -2,6 +2,8 @@
 export function createToolroomApi(client, session) {
     return {
         operatorEvents: () => client.rpc('toolroom_operator_tool_events', { p_days: 7 }, session),
+        // r46 · 029 takımhane analitiği (yalnız okuma; alım fiyatını göremeyen hesaba fiyat dönmez)
+        analytics: (days) => client.rpc('tool_analytics', { p_days: days }, session),
         async listTools() {
             const base = 'id,code,tool_type,location,machine_id,issued_to_personnel_id,life_minutes_used,life_minutes_rated';
             // r32: kanonik görünüm tool_state_v (m_r32_01) → makine kodu, pot, personel adı, dolap kodu tek yerden. Yoksa r31 sütunları, o da yoksa temel sütunlar.

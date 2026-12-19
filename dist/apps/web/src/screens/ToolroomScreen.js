@@ -8,6 +8,7 @@ import { DS_CSS } from '../ds.js';
 import { KX_CSS, card, chip as kchip, emptyState } from '../kx.js';
 import { drawToolistWork } from './toolistWorkPanel.js';
 import { toolStockUsage } from '../../../../packages/domain/src/toolStock.js';
+import { createToolAnalyticsPanel } from './toolAnalyticsPanel.js';
 import { toolWhere, TOOL_LOC_TR } from '../../../../packages/domain/src/toolState.js';
 function errorText(err) {
     return sharedErrorText(err);
@@ -235,6 +236,7 @@ export async function renderToolroomScreen(container, deps, banner) {
                                 t.location === 'MOUNTED' ? tb('warnb', 'unmount-btn', t.id, 'Makineden Çıkar', () => handleUnmount(t, '')) : null,
                                 t.location !== 'SCRAP' ? tb('danger', 'scrap-btn', t.id, 'Hurdaya Ayır', () => handleScrap(t)) : null)));
                     }))))),
+        deps.api.analytics ? createToolAnalyticsPanel(deps.api) : null,
         deps.api.operatorEvents ? (h("div", { class: "panel", "data-testid": "operator-events" },
             h("h2", null, "Operat\u00F6r tak\u0131m bildirimleri (son 7 g\u00FCn)"),
             eventsError ? h("div", { class: "banner error", "data-testid": "operator-events-error" }, eventsError) : null,
