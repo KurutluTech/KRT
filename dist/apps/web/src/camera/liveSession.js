@@ -12,7 +12,7 @@ export function createLiveSession(deps) {
         const r = await fetchTicket();
         if (stopped) return;
         if (!r.ok) { const e = ticketErrorText(r.status); stop(e.code === 'DENIED' ? 'REVOKED' : 'ERROR', { reason: e.code, text: e.text }); return; }
-        current = r.ticket; retries = 0;
+        current = r.ticket;                                // r42: sayaç burada SIFIRLANMAZ; köprü akışı reddederse (429) sonsuz bilet döngüsü olurdu. İlk başarılı yenilemede sıfırlanır.
         setSource(`${gatewayUrl}/v1/stream.mp4?t=${encodeURIComponent(r.ticket)}${streamExtra}`);
         state('LIVE');
         loop(r.renewAfter ?? 20);
@@ -37,6 +37,7 @@ export function createLiveSession(deps) {
         retries++;
         if (retries > maxRetries) { stop('ERROR', { reason: 'STREAM', text: 'Görüntü bağlantısı koptu.' }); return; }
         if (timer) cancel(timer);
+        if (retries > 1) { state('CONNECTING'); timer = schedule(() => void start(), (retries - 1) * 1500); return; }
         await start();
     }
     return { start, stop: () => stop('STOPPED'), onStreamError, get state() { return { stopped, current }; } };
