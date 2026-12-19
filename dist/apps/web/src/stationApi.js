@@ -7,6 +7,7 @@ export function createStationApi(client, session) {
     const m = createMaintenanceApi(client, session), d = createDocumentsApi(client, session), s = createScanApi(client, session);
     return {
         ...photoApi(client, session),
+        ...noteApi(client, session),
         station: (code) => rpc('machine_station', { p_code: code }),
         logScan: (code, source) => s.record(`KMI:MACHINE:${code}`, 'MACHINE', code, source, `ui-tez-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`),
         reportFault: (machineId, reason, severity) => rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }),
@@ -18,6 +19,15 @@ export function createStationApi(client, session) {
         partsImport: (machineId, rows) => rpc('machine_parts_import', { p_machine: machineId, p_rows: rows }),
         documents: async (machineId) => ((await d.entityDocuments('MACHINE', machineId)).documents ?? []).filter((x) => x.status === 'ACTIVE' && x.docType !== 'ASSET_PHOTO' && x.versions?.length),
         documentContent: d.content,
+    };
+}
+/** Arıza hafızası (r49): çözüm notu + eski çözümler. */
+export function noteApi(client, session) {
+    const rpc = (fn, args) => client.rpc(fn, args, session);
+    return {
+        note: (ticketId) => rpc('maintenance_note_get', { p_ticket: ticketId }),
+        noteSave: (ticketId, version, p) => rpc('maintenance_note_save', { p_ticket: ticketId, p_version: version, p }),
+        memory: (machineId, query, exclude) => rpc('fault_memory', { p_machine: machineId, p_query: query, p_exclude: exclude }),
     };
 }
 export function photoApi(client, session) {

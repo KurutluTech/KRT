@@ -9,6 +9,7 @@ import { PART_COLS, parsePartsPaste } from '../../../../packages/domain/src/part
 import { machinePayload, scanUrl, stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
+import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
 import { fromBase64, showFile } from '../kx.js';
@@ -20,6 +21,7 @@ const CSS = `${DS_CSS}.st{max-width:820px;margin:0 auto}.st .top{display:flex;ga
 .st .row{border-top:1px solid #1e293b;padding:10px 0;display:grid;gap:6px}.st .row:first-child{border-top:0}.st .ln{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.st a{color:#67e8f9}.st textarea{padding:10px;width:100%}`;
 export async function renderMachineStationScreen(container, api, opts) {
     let d, msg = null, busy = false, form = null;
+    const drafts = new Map(); // kaydedilmemiş çözüm notu: sayfa yeniden çizilse de kaybolmaz
     const canPart = () => d.can?.maintain;
     if (opts.via && ['NFC', 'CAMERA'].includes(opts.via)) { // okutma izi: bir kez; sayfa yenilenince yeniden yazılmaz
         try {
@@ -103,22 +105,24 @@ export async function renderMachineStationScreen(container, api, opts) {
     function ticketRow(t) {
         const st = TICKET_TR[t.status] ?? [t.status, ''], sv = SEV_TR[t.severity] ?? [t.severity, ''];
         const acts = [];
+        const note = createNotePanel({ api, ticketId: t.id, machineId: d.machine.id, reason: t.reason, drafts });
+        const step = (fn) => async () => { await note.flush(); return fn(); }; // yazılan not durum değişmeden önce kaydedilir
         if (canPart()) {
             if (t.status === 'OPEN')
-                acts.push(btn('st-start', 'primary', 'Bakıma başla', run(() => api.transitionTicket(t.id, 'IN_PROGRESS'), 'Onarım başladı.')));
+                acts.push(btn('st-start', 'primary', 'Bakıma başla', run(step(() => api.transitionTicket(t.id, 'IN_PROGRESS')), 'Onarım başladı.')));
             if (t.status === 'IN_PROGRESS')
-                acts.push(btn('st-finish', 'primary', 'Onarım bitti → teste gönder', run(() => api.transitionTicket(t.id, 'TEST_PENDING'), 'Kayıt teste geçti.')));
+                acts.push(btn('st-finish', 'primary', 'Onarım bitti → teste gönder', run(step(async () => { const has = note.hasWork(); await api.transitionTicket(t.id, 'TEST_PENDING'); return has; }), (has) => has ? 'Kayıt teste geçti.' : 'Kayıt teste geçti. Yapılan iş yazılmadı; aşağıdaki çözüm notuna ekleyin.')));
             if (t.status === 'TEST_PENDING' && t.testPassed) {
                 const why = h('input', { type: 'text', 'data-testid': 'st-return-note', placeholder: 'Servise dönüş notu' });
-                acts.push(why, btn('st-return', 'okb', 'Tezgâhı üretime döndür', run(() => api.returnToService(d.machine.id, why.value.trim()), 'Tezgâh üretime döndü.')));
+                acts.push(why, btn('st-return', 'okb', 'Tezgâhı üretime döndür', run(step(() => api.returnToService(d.machine.id, why.value.trim())), 'Tezgâh üretime döndü.')));
             }
             else if (t.status === 'TEST_PENDING') {
-                const note = h('input', { type: 'text', 'data-testid': 'st-test-note', placeholder: 'Ne yapıldı / test notu (zorunlu)' });
-                acts.push(note, t.needsSecond ? h('div', { class: 'mut', 'data-testid': 'st-second' }, 'Kritik arıza: testi, onarımı yapmayan ikinci bir yetkili onaylamalı.') : btn('st-pass', 'okb', 'Test GEÇTİ', run(() => api.recordTestResult(t.id, 'PASS', note.value.trim()), 'Test geçti. Şimdi tezgâhı üretime döndürebilirsiniz.')),
-                    btn('st-fail', 'danger', 'Test KALDI', run(() => api.recordTestResult(t.id, 'FAIL', note.value.trim()), 'Test kaldı; kayıt onarıma döndü.')));
+                const tn = h('input', { type: 'text', 'data-testid': 'st-test-note', placeholder: 'Test notu (zorunlu)' });
+                acts.push(tn, t.needsSecond ? h('div', { class: 'mut', 'data-testid': 'st-second' }, 'Kritik arıza: testi, onarımı yapmayan ikinci bir yetkili onaylamalı.') : btn('st-pass', 'okb', 'Test GEÇTİ', run(step(() => api.recordTestResult(t.id, 'PASS', tn.value.trim())), 'Test geçti. Şimdi tezgâhı üretime döndürebilirsiniz.')),
+                    btn('st-fail', 'danger', 'Test KALDI', run(step(() => api.recordTestResult(t.id, 'FAIL', tn.value.trim())), 'Test kaldı; kayıt onarıma döndü.')));
             }
         }
-        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
+        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
     }
     function planRow(p) {
         const [tx, tone] = p.state === 'OVERDUE' ? ['Gecikti', 'bad'] : p.state === 'DUE_SOON' ? ['Yaklaştı', 'warn'] : ['Günü gelmedi', ''];
@@ -210,6 +214,12 @@ export async function renderMachineStationScreen(container, api, opts) {
         if (el.hasAttribute('open'))
             go();
     }
+    function historyPanel(open) {
+        const host = h('div', {});
+        const el = panel('station-history', 'Arıza hafızası: eski arızalar ve çözümleri', open, host);
+        lazy(el, async () => host.replaceChildren(createMemoryPanel({ api, machineId: d.machine.id }).el));
+        return el;
+    }
     function docsPanel() {
         const out = h('div', { 'data-testid': 'st-docs' }, 'Okunuyor…'), view = h('div', {});
         const el = panel('station-docs', 'Kılavuzlar ve belgeler', false, out, view, h('a', { href: passportHref('MACHINE', d.machine.id), 'data-testid': 'st-passport' }, 'Makine pasaportu (belge ekleme, teknik bilgi) →'));
@@ -260,7 +270,7 @@ export async function renderMachineStationScreen(container, api, opts) {
             openT.length ? h('div', { class: 'panel', 'data-testid': 'station-open' }, h('h2', {}, `Açık kayıt · ${openT.length}`), ...openT.map(ticketRow)) : '',
             panel('station-plans', `Rutin bakım${late ? ` · ${late} iş bekliyor` : ''}`, late > 0, ...((d.plans ?? []).length ? d.plans.map(planRow) : [empty('Bu tezgâh için bakım planı girilmemiş.')])),
             partsPanel(),
-            panel('station-history', 'Son arızalar ve çözümleri', !openT.length && (d.history ?? []).length > 0, ...((d.history ?? []).length ? d.history.map((t) => h('div', { class: 'row', 'data-testid': 'st-history' }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(...(SEV_TR[t.severity] ?? [t.severity, ''])), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('div', { class: 'mut' }, t.solution ? `Yapılan: ${t.solution}` : 'Çözüm notu girilmemiş', t.samePerson ? ' · onaran ve test eden aynı kişi' : ''), h('a', { href: passportHref('MAINTENANCE_TICKET', t.id) }, t.photos ? `Kayıt ve ${t.photos} fotoğraf →` : 'Kayıt →'))) : [empty('Kapanmış arıza kaydı yok.')])),
+            historyPanel(!openT.length && (d.history ?? []).length > 0),
             panel('station-coolant', `Bor yağı${d.coolant?.length ? ` · son Brix ${String(d.coolant[0].brix).replace('.', ',')}` : ''}`, false, ...((d.coolant ?? []).length ? d.coolant.map(coolRow) : [empty('Ölçüm girilmemiş.')])),
             docsPanel(),
             (d.work ?? []).length ? panel('station-work', 'Şu anki iş', false, ...d.work.map((w) => h('div', { class: 'row' }, h('b', {}, w.product ?? `İş emri ${w.id.slice(0, 8)}`), h('span', { class: 'mut' }, `${w.qtyProduced ?? 0} / ${w.qtyPlanned} adet`)))) : '',

@@ -10,6 +10,7 @@ import { passportHref } from '../passport/registry.js';
 import { machineStateOf, HEADLINE_TR } from '../../../../packages/domain/src/machineState.js';
 import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
+import { createNotePanel } from '../faultMemory.js';
 import { stationHref } from '../../../../packages/domain/src/stationLink.js';
 import { createMaintenancePlanPanel } from './maintenancePlanPanel.js';
 function errorText(err) {
@@ -105,8 +106,10 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         }
         return input;
     }
+    const notePanels = new Map(); // açılmış çözüm notları: durum değişmeden önce yazılan kaydedilir
     async function handleTicket(ticketId, to) {
         try {
+            await notePanels.get(ticketId)?.flush();
             await deps.api.transitionTicket(ticketId, to);
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: `Bakım kaydı şimdi: ${TICKET_TR[to]?.[0] ?? to}.` });
         }
@@ -116,6 +119,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
     }
     async function handleTest(ticketId, result) {
         try {
+            await notePanels.get(ticketId)?.flush();
             await deps.api.recordTestResult(ticketId, result, testNotesFor(ticketId).value.trim());
             const text = result === 'PASS' ? 'Yetkili test GEÇTİ — makine servise döndürülebilir.' : 'Yetkili test KALDI — kayıt onarıma geri döndü.';
             await renderMaintenanceScreen(container, deps, { kind: 'info', text });
@@ -146,6 +150,15 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         const d = h('details', { 'data-testid': 'ticket-photos', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Fotoğraflar'));
         d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
             d.append(createPhotoPanel({ api: deps.photos, ticketId: t.id, status: t.status })); });
+        return d;
+    }
+    function noteFold(t) {
+        const d = h('details', { 'data-testid': 'ticket-note', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Çözüm notu ve eski çözümler'));
+        d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1) {
+            const p = createNotePanel({ api: deps.notes, ticketId: t.id, machineId: t.machineId, reason: t.reason });
+            notePanels.set(t.id, p);
+            d.append(p.el);
+        } });
         return d;
     }
     async function handleReturnToService(machineId) {
@@ -254,7 +267,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                             h("span", { class: "mut grow", "data-testid": "ticket-reason" }, t.reason),
                             h("span", { class: "mut", "data-testid": "ticket-created", style: "font-size:12px" }, formatStamp(t.createdAt)),
                             h("a", { href: passportHref('MAINTENANCE_TICKET', t.id), "data-testid": "ticket-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none;font-size:12px" }, "Pasaport \u2192"),
-                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.photos ? photoFold(t) : null));
+                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.notes ? noteFold(t) : null, deps.photos ? photoFold(t) : null));
                     })))))));
     mount(container, screen);
 }
