@@ -3,14 +3,18 @@
 import { humanError } from './errorText.js';
 import { ageText } from './pulseCases.js';
 import { ROLE_TR } from '../../../packages/domain/src/notices.js';
-import { h, mount } from '../../../packages/ui/src/h.js';
+import { h } from '../../../packages/ui/src/h.js';
+/** Boş çağrı kutuyu temizler (ortak mount tek ve dolu öğe ister; r64'te Vazgeç bu yüzden hata veriyordu). */
+const mount = (box, ...nodes) => box.replaceChildren(...nodes.filter(Boolean));
 export const kqApi = (client, session) => { const rpc = (f, a = {}) => client.rpc(f, a, session); return {
     dictionary: () => rpc('kpi_dictionary'), quality: () => rpc('data_quality_overview'),
     setThreshold: (module, min, note) => rpc('data_quality_set_threshold', { p_module: module, p_min: min, p_note: note }),
+    testCenter: () => rpc('test_record_center'), testMark: (kind, entity, reason) => rpc('test_record_mark', { p_kind: kind, p_entity: entity, p_reason: reason }), testUnmark: (markId, reason) => rpc('test_record_unmark', { p_id: markId, p_reason: reason }),
     define: (o) => rpc('kpi_define', { p_code: o.code ?? null, p_owner_role: o.ownerRole ?? null, p_note: o.note, p_title: o.title ?? null, p_unit: o.unit ?? null, p_formula: o.formula ?? null, p_source: o.source ?? null, p_source_kind: o.sourceKind ?? null,
         p_confidence: o.confidence ?? null, p_confidence_tr: o.confidenceTr ?? null, p_unknown: o.unknown ?? null, p_exclusion: o.exclusion ?? null, p_analysis: o.analysis ?? null }),
 }; };
 export const SOURCE_KIND_TR = { DECLARED: 'Beyan', TELEMETRY: 'Telemetri', ESTIMATE: 'Tahmin' };
+export const TEST_KIND_TR = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi', PERSONNEL: 'Personel' };
 export const CONFIDENCE_TR = { HIGH: 'yüksek', MEDIUM: 'orta', LOW: 'düşük' };
 export const ANALYSIS_LABEL = 'analiz / doğrulanmadı';
 /** K4: tanımı analiz işaretli ya da kaynağı Excel/CSV yazılmış değer canlı göstergeyle etiketsiz yan yana duramaz. */
@@ -52,13 +56,28 @@ export function qualityPanel(q, ctx) {
         const targetForm = () => { const n = h('input', { type: 'number', min: '1', max: '100', inputmode: 'numeric', value: m.threshold ?? '', ...id('target') }), note = noteBox();
             mount(slot, formOf({ rows: [h('label', {}, 'En az puan (1–100). Boş bırakılırsa hedef kalkar', n), h('label', {}, 'Neden', note)], check: () => (n.value !== '' && !(Number.isInteger(Number(n.value)) && Number(n.value) >= 1 && Number(n.value) <= 100) ? 'Hedef 1 ile 100 arasında tam sayı olmalı.' : noteBad(note)) },
                 () => ctx.api.setThreshold(m.module, n.value === '' ? null : Number(n.value), note.value.trim()), ctx.done, 'Hedef kaydedildi.', () => mount(slot))); n.focus(); };
-        const rule = (r) => h('li', { class: r.bad ? '' : 'ok', ...id('rule', { 'data-rule': r.rule }) }, r.checked ? `${r.title}: ${r.bad} / ${r.checked}` : `${r.title}: denetlenecek kayıt yok`, r.bad ? h('div', { class: 'e' }, r.samples.join(', ') + (r.bad > r.samples.length ? ` ve ${r.bad - r.samples.length} kayıt daha` : '')) : null);
+        const rule = (r) => h('li', { class: r.bad ? '' : 'ok', ...id('rule', { 'data-rule': r.rule }) }, r.checked ? `${r.title}: ${r.bad} / ${r.checked}` : `${r.title}: denetlenecek kayıt yok`, r.bad ? h('div', { class: 'e' }, r.samples.join(', ') + (r.bad > r.samples.length ? ` ve ${r.bad - r.samples.length} kayıt daha` : '')) : null,
+            (r.hints ?? []).length ? h('div', { class: 'e', ...id('hint') }, 'Başka kayıtta yazan (doğrulayıp girin): ', r.hints.map((x) => `${x.label} → ${x.hint}`).join(' · ')) : null,
+            r.testBad ? h('div', { class: 'e', ...id('test-samples') }, `Test kaydı, sayılmadı (${r.testBad}): ${(r.testSamples ?? []).join(', ')}`) : null);
         const part = (t, kind, x) => h('div', {}, h('div', { class: 'm' }, h('b', {}, t), ` ${x.checked ? `${scoreText(x.score)} sorunsuz` : '— denetlenecek kayıt yok'}`), h('ul', {}, ...m.rules.filter((r) => r.kind === kind).map(rule)));
         return h('article', { class: `c${low ? ' bad' : ''}`, ...id('module', { 'data-module': m.module }) }, h('div', { class: 'top' }, h('b', {}, m.title), h('span', { class: `sc${m.score === null ? ' no' : ''}`, ...id('score') }, scoreText(m.score))),
-            h('div', { class: 'm' }, m.checked ? `${m.checked} denetimde ${m.bad} sorun` : 'Denetlenecek kayıt yok', ` · sorumlu ${ROLE_TR[m.ownerRole] ?? m.ownerRole}`), h('div', { class: `m${low ? ' bad' : ''}`, ...id('threshold') }, m.threshold === null ? 'Hedef konmamış; görev üretmez' : `Hedef %${m.threshold}${low ? ' · altında, sorumlunun ana sayfasına görev düştü' : m.score === null ? '' : ' · tutuyor'}`),
+            h('div', { class: 'm' }, m.checked ? `${m.checked} denetimde ${m.bad} sorun` : 'Denetlenecek kayıt yok', m.testBad ? ` · ayrıca test kayıtlarında ${m.testBad}` : '', ` · sorumlu ${ROLE_TR[m.ownerRole] ?? m.ownerRole}`), h('div', { class: `m${low ? ' bad' : ''}`, ...id('threshold') }, m.threshold === null ? 'Hedef konmamış; görev üretmez' : `Hedef %${m.threshold}${low ? ' · altında, sorumlunun ana sayfasına görev düştü' : m.score === null ? '' : ' · tutuyor'}`),
             h('details', {}, h('summary', id('open'), m.bad ? 'Eksikleri göster' : 'Denetimleri göster'), part('Eksik bilgi:', 'MISSING', m.missing), part('Çelişki:', 'CONFLICT', m.conflict), h('div', { class: 'bt' }, h('a', { class: 'b', href: `#${m.route}` }, 'İlgili ekranı aç'), q.canSet ? h('button', { type: 'button', ...id('set-target'), onClick: targetForm }, m.threshold === null ? 'Hedef koy' : 'Hedefi değiştir') : null), slot));
     };
-    return h('section', { class: 'kq', ...id('quality') }, h('h2', {}, 'Veri kalitesi'), h('p', { class: 's' }, 'Puan = sorunsuz denetim ÷ bütün denetimler. Eksik bilgiyi ve birbiriyle çelişen kayıtları sayar; kaydın doğru olup olmadığını ölçmez. Pilot ve test kayıtları katılmaz.'), h('div', { class: 'g' }, ...q.modules.map(card)));
+    return h('section', { class: 'kq', ...id('quality') }, h('h2', {}, 'Veri kalitesi'), h('p', { class: 's' }, 'Puan = sorunsuz denetim ÷ bütün denetimler. Eksik bilgiyi ve birbiriyle çelişen kayıtları sayar; kaydın doğru olup olmadığını ölçmez. Pilot ve test işaretli kayıtlar puana katılmaz, ayrı sayılır.'), h('div', { class: 'g' }, ...q.modules.map(card)), q.canSet ? testPanel(ctx) : null);
+}
+/** Test kaydı işareti: yalnız yetkili kişi, nedeniyle. Açılınca okunur; ada bakıp işaret önermez. */
+function testPanel(ctx) {
+    const box = h('div', {}); let asked = false;
+    const load = async () => { mount(box, h('div', { class: 'm' }, 'Yükleniyor…')); let c; try { c = await ctx.api.testCenter(); } catch (e) { asked = false; mount(box, h('div', { class: 'er', role: 'alert', ...id('test-fail') }, say(e))); return; } show(c); };
+    const show = (c) => {
+        const slot = h('div', {}), kind = h('select', id('test-kind'), ...opt(TEST_KIND_TR, 'CUSTOMER')), rec = h('select', id('test-record')), note = noteBox();
+        const fill = () => mount(rec, h('option', { value: '' }, 'Seçin'), ...c.records.filter((r) => r.kind === kind.value).map((r) => h('option', { value: r.id }, r.name))); kind.addEventListener('change', fill); fill();
+        const add = () => mount(slot, formOf({ rows: [h('label', {}, 'Tür', kind), h('label', {}, 'Kayıt', rec), h('label', {}, 'Neden test kaydı', note)], check: () => (rec.value ? noteBad(note) : 'Kaydı seçin.') }, () => ctx.api.testMark(kind.value, rec.value, note.value.trim()), ctx.done, 'Test kaydı olarak işaretlendi.', () => mount(slot)));
+        const row = (m) => { const s2 = h('div', {}), why = noteBox(); return h('li', id('test-mark'), h('b', {}, `${TEST_KIND_TR[m.kind]}: ${m.name}`), h('div', { class: 'e' }, `${m.reason}${m.by ? ` — ${m.by}` : ''}`), h('div', { class: 'bt' }, h('button', { type: 'button', ...id('test-unmark'), onClick: () => mount(s2, formOf({ rows: [h('label', {}, 'Neden kaldırılıyor', why)], check: () => noteBad(why) }, () => ctx.api.testUnmark(m.id, why.value.trim()), ctx.done, 'İşaret kaldırıldı.', () => mount(s2))) }, 'İşareti kaldır')), s2); };
+        mount(box, c.marks.length ? h('ul', {}, ...c.marks.map(row)) : h('div', { class: 'm', ...id('test-none') }, 'İşaretli test kaydı yok.'), h('div', { class: 'bt' }, h('button', { type: 'button', ...id('test-add'), onClick: add }, 'Test kaydı işaretle')), slot);
+    };
+    return h('details', { ...id('test'), onToggle: (e) => { if (e.currentTarget.open && !asked) { asked = true; void load(); } } }, h('summary', id('test-open'), 'Test kayıtları'), h('p', { class: 's' }, 'İşaretlenen müşterinin siparişi ve iş emri, tedarikçinin satınalması ve lotu da test sayılır. Yalnız veri kalitesi puanını etkiler; kayıt silinmez, gizlenmez.'), box);
 }
 /** d: kpi_dictionary · ctx: {api, done(message), reportTitle(code)} */
 export function dictionaryPanel(d, ctx) {
