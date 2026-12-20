@@ -90,7 +90,7 @@ export const DEPT_FUNCTIONS = {
         A('Satınalma talepleri', '/talepler'),
         P('PO ve tedarikçi yönetimi', '/satinalma', 'PO ve onay var; tedarikçi performansı planlı.', 'KMI-054'),
         P('Mal kabul', '/satinalma', 'Mal kabul kaydı var; giriş kalite kontrol bağlantısı planlı.', 'KMI-055'),
-        L('Tedarikçiden teklif toplama (RFQ)', 'Planlı; teklif karşılaştırma yok.', 'KMI-053'),
+        P('Tedarikçiden teklif toplama (RFQ)', '/tedarikci-teklif', 'Teklif isteme, giriş ve kıyas var; e-postayla otomatik gönderim ve kur çevirisi yok.', 'KMI-053'),
         P('Satınalma özeti', '/departman', 'Sipariş durumu ve eksik teslim bu departmanın ana ekranında; tedarik süresi ve risk hesabı yok.', 'KMI-052', { href: '?d=buy' }),
     ],
     ship: [

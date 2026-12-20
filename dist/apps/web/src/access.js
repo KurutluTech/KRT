@@ -69,6 +69,8 @@ export const OPEN_RULES = {
     '/paketleme': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'WAREHOUSE_RECORD', 'MANAGEMENT_VIEW'] },
     // r51 bakım deposu: sunucu (spare_overview) yalnız-operatöre kapalıdır; yazma MAINTENANCE_TEST_RELEASE ister.
     '/bakim-depo': { any: ['MAINTENANCE_TEST_RELEASE', 'PURCHASE_ORDER_MANAGE', 'WAREHOUSE_RECORD'], roles: ['ADMIN', 'MANAGEMENT', 'MAINTENANCE'] },
+    // r58 teklif fiyatı ticari veridir: sunucu (supplier_rfq_overview) aynı dört rolü ayrıca denetler.
+    '/tedarikci-teklif': { roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTING', 'PURCHASING'] },
     '/satinalma': { any: ['PURCHASE_ORDER_MANAGE', 'PURCHASING_APPROVE', 'WAREHOUSE_RECORD'] },
 };
 /**
@@ -117,7 +119,7 @@ export const ROLE_HOME = {
     QUALITY: ['/kalite', '/is-emirleri', '/gorevler', '/dokumanlar', '/tara'],
     MAINTENANCE: ['/bakim', '/tara', '/gorevler', '/makineler', '/takimhane', '/takimhane-montaj', '/terminal'],
     CAM: ['/takimhane-montaj', '/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
-    PURCHASING: ['/talepler', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
+    PURCHASING: ['/talepler', '/tedarikci-teklif', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
     SHIPPING: ['/sevkiyat', '/paketleme', '/mamul-depo', '/depo', '/is-emirleri', '/tara', '/gorevler'],
     MANAGEMENT: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/cam-kokpiti', '/muhendislik', '/oee', '/gorevler'],

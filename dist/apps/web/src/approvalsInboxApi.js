@@ -57,7 +57,7 @@ export function createApprovalsInboxApi(client, session, opts = {}) {
             const sinceIso = new Date(now() - HISTORY_DAYS * 86_400_000).toISOString();
             const [commercial, purchaseRequests, purchaseOrders, tasks, maintenance, decidedC, decidedR, approvedPO, rejectedPO] = await Promise.all([
                 on.commercial ? safe('COMMERCIAL_DECISION', client.select('commercial_approvals', { columns: 'id,stock_lot_id,status,requested_by,requested_at,management_released_at', filters: { status: 'eq.PENDING' }, order: 'requested_at.asc', limit: 500 }, session)) : Promise.resolve([]),
-                on.requests ? safe('PURCHASE_REQUEST', client.select('purchase_requests', { columns: 'id,material_code,qty,needed_by,reason,status,requested_by,requested_at,source_work_order_id', filters: { status: 'eq.SUBMITTED' }, order: 'requested_at.asc', limit: 500 }, session)) : Promise.resolve([]),
+                on.requests ? safe('PURCHASE_REQUEST', client.select('purchase_requests', { columns: 'id,request_no,material_code,qty,needed_by,reason,status,requested_by,requested_at,source_work_order_id', filters: { status: 'eq.SUBMITTED' }, order: 'requested_at.asc', limit: 500 }, session)) : Promise.resolve([]),
                 on.orders ? safe('PURCHASE_ORDER', client.select('purchase_orders', { columns: 'id,supplier_id,status,created_by,created_at,updated_at', filters: { status: 'eq.SUBMITTED' }, order: 'created_at.asc', limit: 500 }, session)) : Promise.resolve([]),
                 safe('TASK_COMPLETION', includeTasks ? loadTasks(client, session) : Promise.resolve([])),
                 on.maintenance ? safe('MAINTENANCE_TEST', loadMaintenanceTests(client, session)) : Promise.resolve([]),

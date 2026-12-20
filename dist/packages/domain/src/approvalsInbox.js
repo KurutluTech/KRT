@@ -86,7 +86,7 @@ export function buildInbox(src, nowMs) {
     for (const r of src.purchaseRequests) {
         if (r.status !== 'SUBMITTED')
             continue;
-        out.push({ ...build('PURCHASE_REQUEST', r.id, `${r.materialCode} × ${r.qty} · ${r.reason}`, r.requestedBy ?? null, null, r.requestedAt, r.neededBy, false, `#/talepler`, nowMs, src.userLabel, src.relatedLinks?.('PURCHASE_REQUEST', r.id) ?? []),
+        out.push({ ...build('PURCHASE_REQUEST', r.id, `${r.requestNo ? r.requestNo + ' · ' : ''}${r.materialCode} × ${r.qty} · ${r.reason}`, r.requestedBy ?? null, null, r.requestedAt, r.neededBy, false, `#/talepler`, nowMs, src.userLabel, src.relatedLinks?.('PURCHASE_REQUEST', r.id) ?? []),
             facts: [{ label: 'Malzeme', value: r.materialCode }, { label: 'Miktar', value: String(r.qty) }, { label: 'Gerekçe (talep eden)', value: r.reason }, ...(r.neededBy ? [{ label: 'İstenen tarih', value: r.neededBy }] : [])] });
     }
     for (const o of src.purchaseOrders) {

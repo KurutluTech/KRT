@@ -1,7 +1,7 @@
 export function createPurchaseRequestsApi(client, session) {
     return {
         async list() {
-            return client.select('purchase_requests', { columns: 'id,material_code,qty,reason,status,source_work_order_id', order: 'requested_at.desc' }, session);
+            return client.select('purchase_requests', { columns: 'id,request_no,material_code,qty,reason,status,source_work_order_id', order: 'requested_at.desc' }, session);
         },
         async create(materialCode, qty, reason, neededBy) {
             return client.rpc('create_purchase_request', { p_material_code: materialCode, p_qty: qty, p_reason: reason, ...(neededBy ? { p_needed_by: neededBy } : {}) }, session);

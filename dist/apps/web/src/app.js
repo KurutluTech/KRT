@@ -136,6 +136,8 @@ import { renderPurchasingScreen } from './screens/PurchasingScreen.js';
 import { createPurchasingApi } from './purchasingApi.js';
 import { renderPurchaseRequestsScreen } from './screens/PurchaseRequestsScreen.js';
 import { createPurchaseRequestsApi } from './purchaseRequestsApi.js';
+import { renderSupplierRfqScreen } from './screens/SupplierRfqScreen.js';
+import { createSupplierRfqApi } from './supplierRfqApi.js';
 import { renderPersonnelScreen } from './screens/PersonnelScreen.js';
 import { createPersonnelApi } from './personnelApi.js';
 import { createPersonnelImportApi } from './personnelImportApi.js';
@@ -577,6 +579,7 @@ export const ROUTES = [
     { path: '/personel-aktarim', label: 'Personel aktarımı (eski KMI)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderPersonnelImportScreen(el, createPersonnelImportApi(c, s)) },
     { path: '/satinalma', label: 'Satınalma / Mal Kabul', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderPurchasingScreen(el, { api: createPurchasingApi(c, s) }) },
     { path: '/talepler', label: 'Satınalma Talepleri', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderPurchaseRequestsScreen(el, createPurchaseRequestsApi(c, s)) },
+    { path: '/tedarikci-teklif', label: 'Tedarikçi Teklifleri', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s, q) => renderSupplierRfqScreen(el, createSupplierRfqApi(c, s), { no: q?.get('no') ?? null }) },
     {
         path: '/tedarikci-fatura', label: 'Tedarikçi Faturası', group: 'Satınalma / Depo', inMenu: false, needs: ['po'],
         render: (el, c, s, q) => renderSupplierInvoiceScreen(el, { id: q.get('po') ?? '', label: q.get('baslik') ?? 'Satınalma siparişi', currency: q.get('para') ?? 'TRY' }, createSupplierInvoiceApi(c, s)),

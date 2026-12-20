@@ -112,6 +112,7 @@ export const NAV_TREE = [
     { id: 'buy', short: 'Satınalma', title: 'SATINALMA', icon: 'cart', items: [
             { path: '/satinalma', label: 'Satınalma / Mal Kabul', icon: 'cart' },
             { path: '/talepler', label: 'Satınalma Talepleri', icon: 'box' },
+            { path: '/tedarikci-teklif', label: 'Tedarikçi Teklifleri', icon: 'cart' },
             { path: '/tedarikciler', label: 'Tedarikçi kartları', icon: 'cart' },
         ] },
     { id: 'ship', short: 'Sevkiyat', title: 'LOJİSTİK & SEVKİYAT', icon: 'truck', items: [
