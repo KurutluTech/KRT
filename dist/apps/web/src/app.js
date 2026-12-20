@@ -142,6 +142,7 @@ import { renderStockCountScreen } from './screens/StockCountScreen.js';
 import { createStockCountApi } from './stockCountApi.js';
 import { renderWipScreen } from './screens/WipScreen.js';
 import { createWipApi } from './wipApi.js';
+import { pulseApi } from './pulseCases.js';
 import { groupApi } from './groupFaults.js';
 import { renderDeliveryTrackScreen } from './screens/DeliveryTrackScreen.js';
 import { createDeliveryTrackApi } from './deliveryTrackApi.js';
@@ -493,7 +494,7 @@ export const ROUTES = [
             }
             return renderDepartmentHome(el, { canOpen: (p) => canOpen(p, a), icon, view: ['ozet', 'kayit', 'analitik'].find((v) => v === q.get('v')), group: g, items, src: liveCockpitSources(c, s), nowIso: new Date().toISOString(), showSystemStatus: a.roles.includes('MANAGEMENT') });
         } },
-    { path: '/bildirimler', label: 'Bildirimler', group: 'Yönetim', inMenu: true, render: (el, c, s, _q, a) => renderNoticesScreen(el, { icon: (n, z) => icon(n, z), sources: {
+    { path: '/bildirimler', label: 'Bildirimler', group: 'Yönetim', inMenu: true, render: (el, c, s, _q, a) => renderNoticesScreen(el, { icon: (n, z) => icon(n, z), pulse: pulseApi(c, s), sources: {
                 alerts: async () => (await createCommandCenterApi(c, s).snapshot()).alerts,
                 approvals: async () => (canOpen('/onaylar', a) ? (await createApprovalsInboxApi(c, s, { includeTasks: sourcesFor(new Set(a.actions)).tasks, sources: sourcesFor(new Set(a.actions)), light: true }).load()).items : []), // not an approver: not applicable (never an error banner)
                 tasks: async () => (await createTaskFloorApi(c, s).floor('MINE')).manual

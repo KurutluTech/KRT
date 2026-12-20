@@ -128,7 +128,7 @@ export const DEPT_FUNCTIONS = {
         A('Olay geçmişi', '/gecmis'),
         P('Yönetim komuta merkezi', '/yonetim', 'Kararlar ekranı var; birleşik yönetim komuta merkezi planlı.', 'KMI-068'),
         P('Yönetim onay merkezi', '/onaylar', 'Onay kutusu var; yönetim bakışı ve toplu karar planlı.', 'KMI-069'),
-        P('PULSE ve istisna merkezi', '/bildirimler', 'Uyarı, onay ve görevler tek listede; ayrı istisna yönetimi yok.', 'KMI-079'),
+        P('PULSE ve istisna merkezi', '/bildirimler', 'Uyarının sahibi, görevi, tekrarı ve yükseltmesi izlenir; telefona anlık bildirim yok.', 'KMI-079'),
         P('Factory Intelligence', '/zeka', 'Süreç analizi ve “makine durursa” hesabı var; tahmin modelleri gerçek veri birikince.', 'KMI-084'),
     ],
 };

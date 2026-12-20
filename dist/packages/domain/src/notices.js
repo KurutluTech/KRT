@@ -37,6 +37,17 @@ export function noticesFromAlerts(alerts) {
         };
     });
 }
+export const ROLE_TR = { ADMIN: 'Yönetici', MANAGEMENT: 'Yönetim', OPERATOR: 'Operatör', QUALITY: 'Kalite', MAINTENANCE: 'Bakım', PURCHASING: 'Satınalma', ACCOUNTING: 'Muhasebe', SHIPPING: 'Sevkiyat', CAM: 'CAM' };
+/** KMI-079: sunucudaki takip kaydı (sahip, seviye, tekrar) uyarısına bağlanır. Son taramada olup şu an listede olmayan uyarı da gösterilir: sorumlusu görmeden kaybolmasın. */
+export function attachCases(alerts, cases) {
+    const key = (k, id) => `pulse:${k}:${id}`, byId = new Map(cases.map((c) => [key(c.kind, c.entityId), c])), list = noticesFromAlerts(alerts), seen = new Set(list.map((n) => n.id));
+    const extra = noticesFromAlerts(cases.filter((c) => !seen.has(key(c.kind, c.entityId)))).map((n) => ({ ...n, scanOnly: true }));
+    return [...list, ...extra].map((n) => {
+        const c = byId.get(n.id); if (!c) return n;
+        const href = c.entityType === 'ORDER_ITEM' && c.impact?.orderId ? `#/nesne?t=ORDER&id=${c.impact.orderId}` : null;
+        return { ...n, cases: [c], owner: (c.owned ? c.ownerName ?? ROLE_TR[c.ownerRole] : null) ?? ROLE_TR[c.roleCode] ?? n.owner, kind: c.level > 1 && n.kind !== 'CRITICAL' ? 'ESCALATION' : n.kind, record: href ? { ...n.record, href } : n.record };
+    });
+}
 export function noticesFromApprovals(items) {
     return items.map((it) => ({
         id: `approval:${it.key}`, kind: it.overdue ? 'ESCALATION' : 'APPROVAL_REQUIRED', what: `${KIND_LABEL[it.kind]}: ${it.record}`,
@@ -66,7 +77,8 @@ export function mergeNotices(...lists) {
         const [win, lose] = pref[n.source] < pref[cur.source] ? [n, cur] : [cur, n];
         // keep the stronger urgency of the two (an overdue approval stays ESCALATION; a critical alert stays CRITICAL)
         const kind = NOTICE_RANK[win.kind] <= NOTICE_RANK[lose.kind] ? win.kind : lose.kind;
-        by.set(n.objectKey, { ...win, kind, alsoFrom: [...new Set([...win.alsoFrom, lose.source, ...lose.alsoFrom])].filter((s) => s !== win.source), since: earliest(win.since, lose.since) });
+        const cases = [...(win.cases ?? []), ...(lose.cases ?? [])];
+        by.set(n.objectKey, { ...win, ...(cases.length ? { cases } : {}), kind, alsoFrom: [...new Set([...win.alsoFrom, lose.source, ...lose.alsoFrom])].filter((s) => s !== win.source), since: earliest(win.since, lose.since) });
     }
     return [...by.values()].sort(compareNotices);
 }

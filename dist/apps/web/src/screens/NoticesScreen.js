@@ -2,9 +2,10 @@
 // object passport; decisions are made there (the server re-checks). A source that cannot be read is reported — never shown as "0 bildirim".
 import { humanError } from '../errorText.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
-import { NOTICE_KIND_TR, mergeNotices, noticeCounts, noticesFromAlerts, noticesFromApprovals, noticesFromTasks, waitingText } from '../../../../packages/domain/src/notices.js';
+import { PULSE_CSS, pulseCaseBox, scanState } from '../pulseCases.js';
+import { NOTICE_KIND_TR, attachCases, mergeNotices, noticeCounts, noticesFromApprovals, noticesFromTasks, waitingText } from '../../../../packages/domain/src/notices.js';
 import { passportHref } from '../passport/registry.js';
-const SOURCE_TR = { PULSE: 'PULSE', APPROVAL: 'Onaylar', TASK: 'Görevler' };
+const SOURCE_TR = { FOLLOW: 'Uyarı takibi', PULSE: 'PULSE', APPROVAL: 'Onaylar', TASK: 'Görevler' };
 const KIND_ICON = { INFORMATION: 'search', ACTION_REQUIRED: 'tasks', WARNING: 'gauge', CRITICAL: 'bolt', APPROVAL_REQUIRED: 'shield', ESCALATION: 'clock' };
 const KIND_TONE = { INFORMATION: 'blue', ACTION_REQUIRED: 'blue', WARNING: 'amber', CRITICAL: 'red', APPROVAL_REQUIRED: 'amber', ESCALATION: 'red' };
 const PASSPORT_TYPES = { MACHINE: 'MACHINE', WORK_ORDER: 'WORK_ORDER', PRODUCT: 'PRODUCT', TOOL: 'TOOL', ORDER: 'ORDER', STOCK_LOT: 'STOCK_LOT', SHIPMENT: 'SHIPMENT', TASK: 'TASK', NCR: 'QUALITY_NCR', QUALITY_NCR: 'QUALITY_NCR', MAINTENANCE_TICKET: 'MAINTENANCE_TICKET', SUPPLIER: 'SUPPLIER', CUSTOMER: 'CUSTOMER' };
@@ -36,7 +37,8 @@ const CSS = `
 export async function renderNoticesScreen(container, deps, state = {}) {
     const now = deps.now ?? (() => Date.now());
     const go = (s) => renderNoticesScreen(container, deps, s);
-    mount(container, h('div', { class: 'nt', 'data-testid': 'nt-root' }, h('style', {}, CSS), h('h1', {}, 'Bildirimler'), h('div', { class: 'sub' }, 'Yükleniyor…')));
+    if (!state.quiet)
+        mount(container, h('div', { class: 'nt', 'data-testid': 'nt-root' }, h('style', {}, CSS + PULSE_CSS), h('h1', {}, 'Bildirimler'), h('div', { class: 'sub' }, 'Yükleniyor…')));
     const failed = [];
     const safe = async (src, p) => { try {
         return await p();
@@ -45,16 +47,22 @@ export async function renderNoticesScreen(container, deps, state = {}) {
         failed.push({ src, why: humanError(e instanceof Error ? e.message : String(e), e?.code) });
         return [];
     } };
-    const [alerts, approvals, tasks] = await Promise.all([safe('PULSE', deps.sources.alerts), safe('APPROVAL', deps.sources.approvals), safe('TASK', deps.sources.tasks)]);
-    const all = mergeNotices(noticesFromAlerts(alerts), noticesFromApprovals(approvals), noticesFromTasks(tasks));
+    const follow = deps.pulse ? safe('FOLLOW', async () => [await deps.pulse.followUp(state.filter === 'CLOSED')]) : Promise.resolve([]);
+    const [alerts, approvals, tasks, [fu]] = await Promise.all([safe('PULSE', deps.sources.alerts), safe('APPROVAL', deps.sources.approvals), safe('TASK', deps.sources.tasks), follow]);
+    const closed = state.filter === 'CLOSED', cases = fu?.cases ?? [], ctx = { api: deps.pulse, now: fu?.now ?? new Date(now()).toISOString(), canAssign: fu?.canAssign === true, onDone: () => go({ ...state, quiet: true }) };
+    const unowned = (n) => (n.cases ?? []).some((c) => !c.owned);
+    const all = mergeNotices(attachCases(alerts, closed ? [] : cases), noticesFromApprovals(approvals), noticesFromTasks(tasks));
     const counts = noticeCounts(all);
-    const shown = state.filter ? all.filter((n) => n.kind === state.filter) : all;
+    const shown = state.filter === 'UNOWNED' ? all.filter(unowned) : state.filter ? all.filter((n) => n.kind === state.filter) : all;
     const order = ['CRITICAL', 'ESCALATION', 'APPROVAL_REQUIRED', 'ACTION_REQUIRED', 'WARNING', 'INFORMATION'];
     const card = (n) => {
         const tone = KIND_TONE[n.kind];
-        return h('article', { class: `n ${tone}`, 'data-testid': 'nt-item', 'data-kind': n.kind, 'data-source': n.source, 'data-key': n.objectKey }, h('div', { class: 'top' }, h('span', { class: `kd ${tone}` }, deps.icon(KIND_ICON[n.kind], 18), NOTICE_KIND_TR[n.kind]), h('span', { class: 'wait', 'data-testid': 'nt-wait' }, waitingText(n.since, now()))), h('div', { class: 'what', 'data-testid': 'nt-what' }, n.what), h('dl', {}, h('dt', {}, 'Neden önemli?'), h('dd', { 'data-testid': 'nt-why' }, n.why), h('dt', {}, 'Sorumlu'), h('dd', { 'data-testid': 'nt-owner' }, n.owner ?? 'Sorumlu atanmamış'), h('dt', {}, 'Ne yapılmalı?'), h('dd', { 'data-testid': 'nt-action' }, n.action)), n.alsoFrom.length ? h('div', { class: 'also', 'data-testid': 'nt-also' }, `Aynı kayıt ${n.alsoFrom.map((s) => SOURCE_TR[s]).join(', ')} tarafında da görünüyor — tek bildirim.`) : null, h('a', { class: 'open', href: noticeHref(n), 'data-testid': 'nt-open' }, deps.icon('link', 18), n.record ? `Kaydı aç: ${n.record.label}` : 'İlgili ekranı aç'));
+        return h('article', { class: `n ${tone}`, 'data-testid': 'nt-item', 'data-kind': n.kind, 'data-source': n.source, 'data-key': n.objectKey }, h('div', { class: 'top' }, h('span', { class: `kd ${tone}` }, deps.icon(KIND_ICON[n.kind], 18), NOTICE_KIND_TR[n.kind]), h('span', { class: 'wait', 'data-testid': 'nt-wait' }, waitingText(n.since, now()))), h('div', { class: 'what', 'data-testid': 'nt-what' }, n.what), h('dl', {}, h('dt', {}, 'Neden önemli?'), h('dd', { 'data-testid': 'nt-why' }, n.why), h('dt', {}, 'Sorumlu'), h('dd', { 'data-testid': 'nt-owner' }, n.owner ?? 'Sorumlu atanmamış'), h('dt', {}, 'Ne yapılmalı?'), h('dd', { 'data-testid': 'nt-action' }, n.action)), n.scanOnly ? h('div', { class: 'also' }, 'Son taramada vardı; yeni taramada düzelmişse kendiliğinden kapanır.') : null, n.alsoFrom.length ? h('div', { class: 'also', 'data-testid': 'nt-also' }, `Aynı kayıt ${n.alsoFrom.map((s) => SOURCE_TR[s]).join(', ')} tarafında da görünüyor — tek bildirim.`) : null, h('a', { class: 'open', href: noticeHref(n), 'data-testid': 'nt-open' }, deps.icon('link', 18), n.record ? `Kaydı aç: ${String(n.record.label ?? '').replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3.$2.$1')}` : 'İlgili ekranı aç'), ...(n.cases ?? []).map((c) => pulseCaseBox(c, ctx)));
     };
-    mount(container, h('div', { class: 'nt', 'data-testid': 'nt-root' }, h('style', {}, CSS), h('h1', {}, 'Bildirimler'), h('div', { class: 'sub' }, 'PULSE uyarıları, onay bekleyenler ve görevleriniz tek listede. Aynı kayıt iki yerde görünse de burada bir kez yer alır; karar ilgili ekranda verilir.'), ...failed.map((f) => h('div', { class: 'bn', 'data-testid': 'nt-source-error', 'data-source': f.src }, `${SOURCE_TR[f.src]} kaynağı okunamadı — bu kaynaktan gelen bildirimler eksik olabilir; “yok” anlamına gelmez.`)), h('div', { class: 'chips', 'data-testid': 'nt-filters' }, h('button', { type: 'button', class: 'fc', 'aria-pressed': String(!state.filter), 'data-testid': 'nt-filter', 'data-kind': 'ALL', onClick: () => void go({ filter: null }) }, 'Tümü ', h('b', {}, String(all.length))), ...order.map((k) => h('button', { type: 'button', class: 'fc', 'aria-pressed': String(state.filter === k), 'data-testid': 'nt-filter', 'data-kind': k, onClick: () => void go({ filter: state.filter === k ? null : k }) }, deps.icon(KIND_ICON[k], 16), NOTICE_KIND_TR[k], ' ', h('b', {}, String(counts[k]))))), shown.length ? h('div', { class: 'list', 'data-testid': 'nt-list' }, ...shown.map(card))
-        : failed.length === 3 ? h('div', { class: 'empty', 'data-testid': 'nt-unknown' }, 'Hiçbir kaynak okunamadı. Bildirim durumu BİLİNMİYOR.')
+    const closedCard = (c) => h('article', { class: 'n blue', 'data-testid': 'nt-closed' }, h('div', { class: 'what' }, c.title), c.detail ? h('div', { class: 'also' }, c.detail) : null, pulseCaseBox(c, ctx));
+    const extraChip = (k, text, n) => h('button', { type: 'button', class: 'fc', 'aria-pressed': String(state.filter === k), 'data-testid': 'nt-filter', 'data-kind': k, onClick: () => void go({ filter: state.filter === k ? null : k }) }, text, n === null ? null : ' ', n === null ? null : h('b', {}, String(n)));
+    const [scanText, scanTone] = fu ? scanState(fu) : [null, ''];
+    mount(container, h('div', { class: 'nt', 'data-testid': 'nt-root' }, h('style', {}, CSS + PULSE_CSS), h('h1', {}, 'Bildirimler'), h('div', { class: 'sub' }, 'PULSE uyarıları, onay bekleyenler ve görevleriniz tek listede. Aynı kayıt iki yerde görünse de burada bir kez yer alır; karar ilgili ekranda verilir. Uyarı elle kapatılmaz; kaynağı düzelince kapanır.'), scanText ? h('p', { class: `scan ${scanTone}`, 'data-testid': 'nt-scan' }, scanText) : null, ...failed.map((f) => h('div', { class: 'bn', 'data-testid': 'nt-source-error', 'data-source': f.src }, `${SOURCE_TR[f.src]} kaynağı okunamadı — bu kaynaktan gelen bildirimler eksik olabilir; “yok” anlamına gelmez.`)), h('div', { class: 'chips', 'data-testid': 'nt-filters' }, h('button', { type: 'button', class: 'fc', 'aria-pressed': String(!state.filter), 'data-testid': 'nt-filter', 'data-kind': 'ALL', onClick: () => void go({ filter: null }) }, 'Tümü ', h('b', {}, String(all.length))), ...order.map((k) => h('button', { type: 'button', class: 'fc', 'aria-pressed': String(state.filter === k), 'data-testid': 'nt-filter', 'data-kind': k, onClick: () => void go({ filter: state.filter === k ? null : k }) }, deps.icon(KIND_ICON[k], 16), NOTICE_KIND_TR[k], ' ', h('b', {}, String(counts[k])))), fu && !closed ? extraChip('UNOWNED', 'Sahipsiz', all.filter(unowned).length) : null, deps.pulse ? extraChip('CLOSED', 'Kapananlar (30 gün)', null) : null), closed ? (!fu ? h('div', { class: 'empty' }, 'Kapananlar okunamadı.') : cases.length ? h('div', { class: 'list' }, ...cases.map(closedCard)) : h('div', { class: 'empty', 'data-testid': 'nt-closed-empty' }, 'Son 30 günde kapanan uyarı yok.')) : shown.length ? h('div', { class: 'list', 'data-testid': 'nt-list' }, ...shown.map(card))
+        : failed.filter((f) => f.src !== 'FOLLOW').length === 3 ? h('div', { class: 'empty', 'data-testid': 'nt-unknown' }, 'Hiçbir kaynak okunamadı. Bildirim durumu BİLİNMİYOR.')
             : h('div', { class: 'empty', 'data-testid': 'nt-empty' }, failed.length ? 'Okunabilen kaynaklarda bekleyen bildirim yok (bazı kaynaklar okunamadı).' : state.filter ? 'Bu türde bildirim yok.' : 'Bekleyen bildirim yok.')));
 }
