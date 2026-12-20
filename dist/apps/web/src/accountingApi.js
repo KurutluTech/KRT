@@ -9,11 +9,11 @@ export function createAccountingApi(client, session) {
         },
         async listShipments(orderItemId) {
             const rows = await client.select('shipments', {
-                columns: 'id,status,stock_lots!inner(qty,work_orders!inner(order_item_id))',
+                columns: 'id,status,shipment_lines(qty),stock_lots!inner(qty,work_orders!inner(order_item_id))',
                 filters: { 'stock_lots.work_orders.order_item_id': `eq.${orderItemId}` },
                 order: 'created_at.asc',
             }, session);
-            return rows.map((r) => ({ id: r.id, status: r.status, lotQty: r.stockLots.qty }));
+            return rows.map((r) => ({ id: r.id, status: r.status, lotQty: r.shipmentLines?.length ? r.shipmentLines.reduce((a, l) => a + Number(l.qty), 0) : r.stockLots.qty }));
         },
         async listInvoices(orderItemId) {
             return client.select('invoices', { columns: 'id,shipment_id,amount,currency,status', filters: { order_item_id: `eq.${orderItemId}` }, order: 'created_at.asc' }, session);

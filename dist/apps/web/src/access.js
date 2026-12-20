@@ -70,6 +70,8 @@ export const OPEN_RULES = {
     // r38 KMI-060: Bitmiş Ürün Deposu — sunucu (fg_warehouse_overview) aynı yetkileri ayrıca denetler.
     '/mamul-depo': { any: ['WAREHOUSE_RECORD', 'SHIPMENT_MANAGE', 'MANAGEMENT_VIEW', 'QUALITY_HOLD_OPEN', 'OPERATION_QC_RECORD'] },
     // r40 koli/palet: sunucu (ship_packing_overview / ship_package_*) aynı yetkiyi ayrıca denetler.
+    // r61 teslimat takibi: sunucu (shipment_can_read) aynı rolleri denetler; bildirim RISK_MANAGE, paket listesi SHIPMENT_MANAGE ister.
+    '/teslimat-takip': { roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTING', 'PURCHASING', 'SHIPPING', 'QUALITY'] },
     '/paketleme': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'WAREHOUSE_RECORD', 'MANAGEMENT_VIEW'] },
     // r51 bakım deposu: sunucu (spare_overview) yalnız-operatöre kapalıdır; yazma MAINTENANCE_TEST_RELEASE ister.
     '/bakim-depo': { any: ['MAINTENANCE_TEST_RELEASE', 'PURCHASE_ORDER_MANAGE', 'WAREHOUSE_RECORD'], roles: ['ADMIN', 'MANAGEMENT', 'MAINTENANCE'] },
@@ -125,7 +127,7 @@ export const ROLE_HOME = {
     CAM: ['/takimhane-montaj', '/fikstur-setup', '/cam-kokpiti', '/muhendislik', '/fizibilite', '/rota', '/takimhane', '/dokumanlar', '/gorevler'],
     PURCHASING: ['/talepler', '/tedarikci-teklif', '/satinalma', '/depo', '/tedarikci-fatura', '/gorevler'],
     ACCOUNTING: ['/muhasebe', '/onay-kuyrugu', '/alacaklar', '/tedarikci-fatura', '/gorevler'],
-    SHIPPING: ['/sevkiyat', '/paketleme', '/mamul-depo', '/stok-sayim', '/uretime-cikis', '/depo', '/is-emirleri', '/tara', '/gorevler'],
+    SHIPPING: ['/sevkiyat', '/teslimat-takip', '/paketleme', '/mamul-depo', '/stok-sayim', '/uretime-cikis', '/depo', '/is-emirleri', '/tara', '/gorevler'],
     MANAGEMENT: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/cam-kokpiti', '/muhendislik', '/oee', '/gorevler'],
     ADMIN: ['/komuta', '/is-emirleri', '/planlama-kokpit', '/planlama', '/siparis-komuta', '/siparisler', '/puantaj', '/zirvedekiler', '/personel-yetki', '/personel', '/gorevler'],
 };

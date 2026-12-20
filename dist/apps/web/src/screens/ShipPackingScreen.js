@@ -93,6 +93,7 @@ export async function renderShipPackingScreen(container, api, opts = {}) {
         sugg ? h('div', { class: 'mut', 'data-testid': 'pk-std-pack' }, `Standart koli ${d.stdPackQty} adet (ürün lojistik kartı). Kalan ${sugg.text}.`) : null,
         locked ? h('div', { class: 'banner warn', 'data-testid': 'pk-locked' }, d.ready ? 'Hazırlık kaydı alındı: paketleme kilitli. Değişiklik için hazırlık kaydını gerekçeyle geri alın.' : `Sevkiyat ${s.status}: paketleme değiştirilemez.`) : null,
         pkgs.length ? h('div', { class: gapTxt ? 'banner warn' : 'banner ok', 'data-testid': 'pk-gap' }, gapTxt ?? 'Paketleme tamam: tüm adet kolilerde, etiketler basıldı ve okutuldu. Hazırlık kaydı alınabilir.') : h('div', { class: 'mut', 'data-testid': 'pk-gap' }, 'Bu sevkiyatta koli/palet açılmadı. Açılırsa hazırlık kaydı ancak paketleme tamamlanınca alınır.'),
+        h('div', {}, h('a', { href: `#/teslimat-takip?sevk=${s.id}`, 'data-testid': 'pk-archive' }, 'Paket listesi ve sevkiyat arşivi')),
         ref ? h('div', { class: 'mut', 'data-testid': 'pk-ref' }, `Hazırlık kaydında paket bilgisi: ${ref}`) : null,
         msg, opts.scan ? h('div', { class: opts.scan.ok ? 'banner ok' : 'banner bad', 'data-testid': 'pk-scan-result', 'data-ok': String(opts.scan.ok) }, `${opts.scan.code}: ${opts.scan.text}`) : null,
         printArea,

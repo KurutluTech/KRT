@@ -97,7 +97,7 @@ export const DEPT_FUNCTIONS = {
         A('Sevkiyat ve lojistik', '/sevkiyat'),
         P('Paketleme (koli / palet) ve sevkiyat hazırlığı', '/paketleme', 'Koli/palet, etiket ve okutma var; gerçek yazıcı ve okuyucuyla denenmedi.', 'KMI-062', { rel: 'r40' }),
         P('İrsaliye ve sevkiyat kaydı', '/sevkiyat-belgeleri', 'Kayıt, baskı ve okutma var; müşteriye elektronik sevk bildirimi yok.', 'KMI-063'),
-        P('Teslimat yükümlülüğü takibi', '/siparis-komuta', 'Kalan adet ve gecikme sipariş kaleminde hesaplanır; ayrı takip sayfası yok.', 'KMI-064'),
+        P('Teslimat yükümlülüğü takibi', '/teslimat-takip', 'Kalan adet, gecikme, müşteri bildirimi, paket listesi ve arşiv var; irsaliye KMI dışında kesilir.', 'KMI-064'),
         P('Sevkiyat özeti', '/departman', 'Sevke hazır, bekleyen ve sevk edilen lotlar bu departmanın ana ekranında.', 'KMI-061', { href: '?d=ship' }),
     ],
     fin: [
