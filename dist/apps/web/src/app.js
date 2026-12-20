@@ -138,6 +138,8 @@ import { renderPurchaseRequestsScreen } from './screens/PurchaseRequestsScreen.j
 import { createPurchaseRequestsApi } from './purchaseRequestsApi.js';
 import { renderSupplierRfqScreen } from './screens/SupplierRfqScreen.js';
 import { createSupplierRfqApi } from './supplierRfqApi.js';
+import { renderStockCountScreen } from './screens/StockCountScreen.js';
+import { createStockCountApi } from './stockCountApi.js';
 import { renderPersonnelScreen } from './screens/PersonnelScreen.js';
 import { createPersonnelApi } from './personnelApi.js';
 import { createPersonnelImportApi } from './personnelImportApi.js';
@@ -435,6 +437,7 @@ export const ROUTES = [
     { path: '/bakim-depo', label: 'Bakım Deposu (yedek parça)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderSpareDepotScreen(el, spareApi(c, s), { bin: q?.get('raf') ?? null, query: q?.get('ara') ?? '', create: q?.get('ad') ? { name: q.get('ad'), partNo: q.get('no') } : null }) },
     { path: '/depo', label: 'Depo / Stok / Malzeme', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderDepartmentScreen(el, createDepartmentApi(c, s, createWorkOrderHubApi(c, s)), 'DEPO') },
     { path: '/mamul-depo', label: 'Bitmiş Ürün Deposu', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s) => renderFgWarehouseScreen(el, createFgWarehouseApi(c, s)) },
+    { path: '/stok-sayim', label: 'Raf ve Sayım', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s, q) => renderStockCountScreen(el, createStockCountApi(c, s), { place: q?.get('raf') ?? null }) },
     { path: '/paketleme', label: 'Paketleme istasyonu (koli / palet)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderShipPackingScreen(el, createShipPackingApi(c, s), { shipId: q.get('sevk') }) },
     { path: '/takimhane', label: 'Takımhane', group: 'Saha', inMenu: true, render: (el, c, s) => { const dc = createDocumentControlApi(c, s); return renderToolroomScreen(el, { api: createToolroomApi(c, s), lists: { pw: createProductWorkspaceApi(c, s), load: async () => (await dc.list('', '', true)).filter((r) => r.docType === 'TOOL_LIST' && r.status === 'ACTIVE').map((r) => ({ docNo: r.docNo, title: r.title, productId: r.productId, productCode: r.productCode, productName: r.productName, revision: r.revision, revisionId: r.revisionId, state: r.state, versionNo: r.latestVersionNo, opLinks: r.opLinks, awaiting: r.awaiting })) } }); } },
     { path: '/komuta', label: 'Performance Center', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => renderPerformanceCenter(el, createPerformanceCenterSources(c, s), { today: istanbulToday(), dept: q.get('birim'), refreshMs: 60_000 }) },

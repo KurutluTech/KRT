@@ -16,7 +16,7 @@ export function scanTarget(search) {
     const nfc = q.get('k') === 'nfc';
     q.delete('k');
     const rest = q.toString();
-    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : binFromScan(raw) ? binHref(binFromScan(raw)) : ticketFromScan(raw) ? ticketHref(ticketFromScan(raw)) : rfqFromScan(raw) ? rfqHref(rfqFromScan(raw)) : `#/tara?kod=${encodeURIComponent(raw)}`;
+    const hash = p.kind === 'KMI' && p.type === 'MACHINE' ? stationHref(p.ref, nfc ? 'NFC' : 'CAMERA') : binFromScan(raw) ? binHref(binFromScan(raw)) : ticketFromScan(raw) ? ticketHref(ticketFromScan(raw)) : rfqFromScan(raw) ? rfqHref(rfqFromScan(raw)) : depoFromScan(raw) ? depoHref(depoFromScan(raw)) : `#/tara?kod=${encodeURIComponent(raw)}`;
     return { hash, search: rest ? `?${rest}` : '' };
 }
 // r51 · bakım deposu raf etiketi: KMI:RAF:A-03 (barkodu RAF-A-03). Yalnız raf kodu; yetki vermez.
@@ -32,4 +32,8 @@ export const ticketHref = (id) => `#/nesne?t=MAINTENANCE_TICKET&id=${id}`;
 export const rfqPayload = (no) => `KMI:RFQ:${no}`;
 export const rfqFromScan = (raw) => /^KMI:RFQ:(TKL-\d{6}-\d{3,6})$/i.exec(String(raw ?? '').trim())?.[1].toUpperCase() ?? null;
 export const rfqHref = (no) => `#/tedarikci-teklif?no=${encodeURIComponent(no)}`;
+// r59 · stok deposu raf etiketi: KMI:DEPO:A-01 (bakım deposunun KMI:RAF etiketinden ayrıdır). Yalnız rafı açar; yetki vermez, işlem başlatmaz.
+export const depoPayload = (code) => `KMI:DEPO:${code}`;
+export const depoFromScan = (raw) => { const m = /^(?:KMI:DEPO:|DEPO-)(.+)$/i.exec(String(raw ?? '').trim()); return m ? normBin(m[1]) : null; };
+export const depoHref = (code) => `#/stok-sayim?raf=${encodeURIComponent(code)}`;
 export const stationHref = (codeOrId, via) => `#/tezgah?kod=${encodeURIComponent(codeOrId)}${via ? `&okut=${via}` : ''}`;
