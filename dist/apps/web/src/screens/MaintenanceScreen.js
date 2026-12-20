@@ -18,6 +18,7 @@ import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
 import { createCalibrationPanel, createTicketSheet } from '../ticketSheet.js';
 import { createJobList } from '../machineJobs.js';
+import { createGroupFaultPanel } from '../groupFaults.js';
 import { createMaintenanceTabs, MACHINE_TABLE_CSS, machineOrder, elapsedText } from '../maintenanceCockpit.js';
 function errorText(err) {
     return sharedErrorText(err);
@@ -288,6 +289,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
     paintTickets();
     const tabs = loadError ? null : createMaintenanceTabs({ deps, machines, tickets, onTab: (k) => { if (k === 'kayitlar') showAllTickets(); }, panels: {
             makineler: () => machinesPanel, ariza: () => faultPanel(), isler: deps.jobs ? (api, spares, jobs) => h('div', { class: 'panel' }, createJobList({ api: jobs, onData: paintBadges }).el) : null, kayitlar: () => ticketsPanel,
+            gruptan: deps.group ? (api, spares, jobs, group) => createGroupFaultPanel({ api: group, onOpened: (text) => void renderMaintenanceScreen(container, deps, { kind: 'info', text }) }) : null,
             plan: deps.api.calendar ? (api) => h('div', {}, createMaintenancePlanPanel({ api, machines }), deps.assets ? createCalibrationPanel({ api: deps.assets }) : null) : null,
             bor: deps.api.coolantStatus ? (api) => createCoolantOverview({ api }) : null,
             depo: deps.spares ? (api, spares) => createSpareSummary({ api: spares }) : null,

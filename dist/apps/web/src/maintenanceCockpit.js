@@ -3,9 +3,10 @@
 import { h } from '../../../packages/ui/src/h.js';
 import { coolantNotes } from './routineCare.js';
 import { jobFacts } from './machineJobs.js';
-export const TAB_KEYS = ['makineler', 'isler', 'kayitlar', 'plan', 'bor', 'depo', 'rapor'];
+import { groupFacts } from './groupFaults.js';
+export const TAB_KEYS = ['makineler', 'gruptan', 'isler', 'kayitlar', 'plan', 'bor', 'depo', 'rapor'];
 const EXTRA = ['ariza']; // kutusu olmayan bölüm: menüden ve üstteki düğmeden açılır
-const TITLE = { makineler: 'Tezgâhlar', isler: 'Yapılacak işler', kayitlar: 'Bakım kayıtları', plan: 'Planlı bakım', bor: 'Bor yağı', depo: 'Bakım deposu', rapor: 'Raporlar' };
+const TITLE = { makineler: 'Tezgâhlar', gruptan: 'Gruptan gelen', isler: 'Yapılacak işler', kayitlar: 'Bakım kayıtları', plan: 'Planlı bakım', bor: 'Bor yağı', depo: 'Bakım deposu', rapor: 'Raporlar' };
 const RANK = { DOWN: 0, MAINTENANCE: 1, HOLD: 2 };
 /** Sorunlu tezgâh üstte; kalanlar koda göre. */
 export const machineOrder = (ms) => [...ms].sort((a, b) => (RANK[a.status] ?? 3) - (RANK[b.status] ?? 3) || a.code.localeCompare(b.code, 'tr', { numeric: true }));
@@ -37,12 +38,13 @@ export const spareFacts = (r) => (r.criticalMissing?.length ? [r.criticalMissing
 const keyFromHash = () => { const k = new URLSearchParams((window.location.hash ?? '').split('?')[1] ?? '').get('b'); return TAB_KEYS.includes(k) || EXTRA.includes(k) ? k : 'makineler'; };
 export function createMaintenanceTabs({ deps, machines, tickets, panels, onTab }) {
     const chips = {}, bodies = {};
-    const set = (k, f) => { const c = chips[k]; if (!c) return; c.num.textContent = f === null ? '?' : String(f[0]); c.sub.textContent = f === null ? 'okunamadı' : f[1]; c.el.dataset.tone = f === null ? '' : f[2]; };
+    const set = (k, f) => { const c = chips[k]; if (!c) return; if (f === undefined) { if (!c.el.hidden) { c.el.hidden = true; bar.style.setProperty('--mk-n', String(keys.length - 1)); } return; } c.num.textContent = f === null ? '?' : String(f[0]); c.sub.textContent = f === null ? 'okunamadı' : f[1]; c.el.dataset.tone = f === null ? '' : f[2]; };
     /** Aynı API; yalnız cevabı görünce kutunun sayısını da tazeler. */
     const spy = (api, method, k, facts) => !api?.[method] ? api : Object.assign(Object.create(api), { [method]: async (...a) => { try { const v = await api[method](...a); set(k, facts(v)); return v; } catch (e) { set(k, null); throw e; } } });
     const api = spy(spy(deps.api, 'calendar', 'plan', (c) => planFacts(c?.plans ?? [])), 'coolantStatus', 'bor', (c) => coolantFacts(c?.rows ?? []));
     const spares = spy(deps.spares, 'spares', 'depo', spareFacts);
     const jobs = spy(deps.jobs, 'jobs', 'isler', jobFacts);
+    const group = spy(deps.group, 'overview', 'gruptan', groupFacts);
     const keys = TAB_KEYS.filter((k) => panels[k]), bodyKeys = [...keys, ...EXTRA.filter((k) => panels[k])];
     const show = (k, write) => {
         for (const x of bodyKeys) { bodies[x].hidden = x !== k; chips[x]?.el.setAttribute('aria-selected', String(x === k)); }
@@ -57,7 +59,7 @@ export function createMaintenanceTabs({ deps, machines, tickets, panels, onTab }
     }
     set('makineler', machineFacts(machines));
     set('kayitlar', ticketFacts(tickets));
-    for (const k of bodyKeys) bodies[k] = h('div', { role: 'tabpanel', 'data-testid': `mk-body-${k}` }, panels[k](api, spares, jobs));
+    for (const k of bodyKeys) bodies[k] = h('div', { role: 'tabpanel', 'data-testid': `mk-body-${k}` }, panels[k](api, spares, jobs, group));
     const first = keyFromHash();
     show(bodyKeys.includes(first) ? first : 'makineler', false);
     return h('div', {}, bar, ...bodyKeys.map((k) => bodies[k]));

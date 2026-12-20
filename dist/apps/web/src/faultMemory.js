@@ -22,10 +22,10 @@ export function alarmInText(t) {
 export function memoryRow(r) {
     const fx = FIX_TR[r.fixKind];
     return h('div', { class: 'row', 'data-testid': 'fm-row', 'data-machine': r.machineCode, style: 'border-top:1px solid #1e293b;padding:10px 0;display:grid;gap:4px' },
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, h('b', {}, r.alarmCode ? `Alarm ${r.alarmCode}` : KIND_TR[r.kind] ?? r.kind), r.sameMachine ? null : pill(`Tezgâh ${r.machineCode} · aynı model`, 'info'), pill(...(SEV_TR[r.severity] ?? [r.severity, ''])), fx ? pill(fx[0], fx[1]) : null, h('span', { class: 'mut' }, formatStamp(r.createdAt))),
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, h('b', {}, r.alarmCode ? `Alarm ${r.alarmCode}` : r.kind === 'GROUP' ? 'Arıza' : KIND_TR[r.kind] ?? r.kind), r.sameMachine ? null : pill(`Tezgâh ${r.machineCode} · aynı model`, 'info'), r.kind === 'GROUP' ? pill('Gruptan', 'info') : pill(...(SEV_TR[r.severity] ?? [r.severity, ''])), fx ? pill(fx[0], fx[1]) : null, h('span', { class: 'mut' }, formatStamp(r.createdAt))),
         h('div', {}, r.reason), r.cause ? h('div', { class: 'mut' }, `Neden: ${r.cause}`) : null,
         h('div', { 'data-testid': 'fm-solution', style: r.solution ? 'color:#86efac' : 'color:#94a3b8' }, r.solution ? `Yapılan: ${r.solution}${r.samePerson ? ' · onaran ve test eden aynı kişi' : ''}` : 'Çözüm yazılmamış'), r.externalService ? h('div', { class: 'mut' }, `Dış servis: ${r.externalService}`) : null,
-        h('a', { href: passportHref('MAINTENANCE_TICKET', r.id) }, r.photos ? `Kayıt ve ${r.photos} fotoğraf →` : 'Kayıt →'));
+        r.kind === 'GROUP' ? h('a', { href: '#/bakim?b=gruptan' }, r.photos ? `Grup bildirimleri (${r.photos} fotoğraf) →` : 'Grup bildirimleri →') : h('a', { href: passportHref('MAINTENANCE_TICKET', r.id) }, r.photos ? `Kayıt ve ${r.photos} fotoğraf →` : 'Kayıt →'));
 }
 /** Arama + sonuçlar. Arama boşken bu tezgâhın son kayıtları. */
 export function createMemoryPanel({ api, machineId, exclude = null, query = '', search = true }) {

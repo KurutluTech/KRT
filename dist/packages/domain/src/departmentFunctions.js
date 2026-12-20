@@ -68,6 +68,7 @@ export const DEPT_FUNCTIONS = {
         // Ender Bey 19.12.2026: sarı (Kısmi) satırlar adıyla kalır; kanıtlanmadan yeşile dönmez, birleştirilmez.
         A('Tezgâhlar, arıza ve bakım kayıtları', '/bakim'),
         P('Arıza bildirimi (tezgâh QR’ı · fotoğraf · geçmiş)', '/bakim', 'Ekranlar hazır; gerçek telefon ve etiketle henüz denenmedi.', 'KMI-048', { href: '?b=ariza', rel: 'r47' }),
+        P('Gruptan gelen arızalar (onay bekleyen)', '/bakim', 'Onay ekranı hazır; Mac okuyucusu kurulunca taslaklar kendiliğinden düşer.', 'KMI-048', { href: '?b=gruptan' }),
         A('Yapılacak işler (tezgâh tezgâh)', '/bakim', { href: '?b=isler' }),
         P('Bakım iş emri (müdahale · çözüm notu · parça)', '/bakim', 'Çözüm notu, parça, teknisyen atama ve etiket var; maliyet KMI-013 kapanınca.', 'KMI-049', { href: '?b=kayitlar', rel: 'r49' }),
         A('Yetkili test ve servise dönüş', '/bakim', { href: '?b=kayitlar&d=test', pkg: 'KMI-050', rel: 'r44' }),
