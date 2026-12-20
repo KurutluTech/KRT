@@ -143,6 +143,7 @@ import { createStockCountApi } from './stockCountApi.js';
 import { renderWipScreen } from './screens/WipScreen.js';
 import { createWipApi } from './wipApi.js';
 import { pulseApi } from './pulseCases.js';
+import { kqApi } from './kpiQuality.js';
 import { groupApi } from './groupFaults.js';
 import { renderDeliveryTrackScreen } from './screens/DeliveryTrackScreen.js';
 import { createDeliveryTrackApi } from './deliveryTrackApi.js';
@@ -297,7 +298,7 @@ const istanbulToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: '
 /** Yönetim Zekâsı: nine tabs on one context. Each tab loads its own sources; the server (authorize_critical_action / RLS / can_view_economics) stays the only authority. */
 function managementDeps(c, s, a) {
     const approvals = createApprovalsInboxApi(c, s, { includeTasks: a.actions.includes('TASK_MANAGE') });
-    const ctx = () => ({ api: createManagementApi(c, s), approvals, command: createCommandCenterApi(c, s), oee: createOeeApi(c, s), economics: createEconomicsApi(c, s), held: new Set(a.actions), hasEconomics: a.economics, today: istanbulToday(), nowMs: Date.now(), access: a });
+    const ctx = () => ({ api: createManagementApi(c, s), kpiDefs: () => kqApi(c, s).dictionary(), approvals, command: createCommandCenterApi(c, s), oee: createOeeApi(c, s), economics: createEconomicsApi(c, s), held: new Set(a.actions), hasEconomics: a.economics, today: istanbulToday(), nowMs: Date.now(), access: a });
     return {
         approvals: { api: approvals, held: a.actions, ctx },
         leadTabs: [{ id: 'home', label: 'Özet', render: (p) => renderHomeTab(p, ctx()) }],
@@ -473,7 +474,7 @@ export const ROUTES = [
             await renderPlanningScreen(rest, createPlanningApi(c, s), { today: istanbulToday(), days: 5 });
         } },
     { path: '/oee', label: 'OEE / KPI', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderOeeScreen(el, createOeeApi(c, s), { from: addDays(istanbulToday(), -6), to: istanbulToday(), group: 'MACHINE' }) },
-    { path: '/raporlar', label: 'Raporlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderReportsScreen(el, createReportsApi(c, s)) },
+    { path: '/raporlar', label: 'Raporlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderReportsScreen(el, createReportsApi(c, s), {}, kqApi(c, s)) },
     { path: '/cihazlar', label: 'Cihaz entegrasyonları (kanıt bekliyor)', group: 'Diğer', inMenu: true, render: (el, c, s) => renderDevicesScreen(el, createDevicesApi(c, s)) },
     { path: '/zeka', label: 'KMI Zekâ — sor, sıradaki adımlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderIntelligenceScreen(el, createIntelligenceApi(c, s), { today: istanbulToday() }) },
     { path: '/canli', label: 'KMI LIVE — fabrika ekranı', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderLiveScreen(el, createLiveApi(c, s), { mode: 'APP' }) },

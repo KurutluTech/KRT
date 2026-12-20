@@ -11,7 +11,7 @@ export const TIER_LABEL_TR = { 1: 'Engel', 2: 'Karar bekliyor', 3: 'Gecikmiş', 
 export const DOMAIN_OWNER_TR = { PRODUCTION: 'Üretim', QUALITY: 'Kalite', MAINTENANCE: 'Bakım', MATERIAL: 'Depo', PURCHASING: 'Satınalma', SHIPMENT: 'Sevkiyat' };
 const ROLE_TR = { ADMIN: 'Yönetici', MANAGEMENT: 'Yönetim', OPERATOR: 'Operatör', QUALITY: 'Kalite', MAINTENANCE: 'Bakım', PURCHASING: 'Satınalma', ACCOUNTING: 'Muhasebe', SHIPPING: 'Sevkiyat', CAM: 'CAM / Mühendislik' };
 /** Plain-language names: raw enum codes (FIRST_PIECE_PENDING, WORK_ORDER) never reach the screen. */
-export const ENTITY_TR = { MACHINE: 'Makine', WORK_ORDER: 'İş emri', ORDER: 'Sipariş', ORDER_ITEM: 'Sipariş kalemi', QUALITY_HOLD: 'Kalite bekletmesi', QUALITY_NCR: 'Uygunsuzluk', MAINTENANCE_TICKET: 'Bakım kaydı', PURCHASE_ORDER: 'Satınalma siparişi', STOCK_LOT: 'Stok lotu', CAM_PROGRAM: 'CAM programı', TOOL: 'Takım', PRODUCT: 'Ürün', CUSTOMER: 'Müşteri' };
+export const ENTITY_TR = { MACHINE: 'Makine', WORK_ORDER: 'İş emri', ORDER: 'Sipariş', ORDER_ITEM: 'Sipariş kalemi', QUALITY_HOLD: 'Kalite bekletmesi', QUALITY_NCR: 'Uygunsuzluk', MAINTENANCE_TICKET: 'Bakım kaydı', PURCHASE_ORDER: 'Satınalma siparişi', STOCK_LOT: 'Stok lotu', CAM_PROGRAM: 'CAM programı', TOOL: 'Takım', PRODUCT: 'Ürün', CUSTOMER: 'Müşteri', DATA_QUALITY: 'Veri kalitesi' };
 export const entityTr = (t) => ENTITY_TR[t] ?? 'Kayıt';
 export const DERIVED_STATUS_TR = { FIRST_PIECE_PENDING: 'İlk parça onayı bekliyor', MACHINE_ASSIGNED: 'Makine atandı, başlamadı', ON_HOLD: 'Kalite bekletmesinde', OPEN: 'Açık', IN_PROGRESS: 'Yapılıyor', PENDING: 'Karar bekliyor', DRAFT: 'Taslak', WAITING: 'Bekliyor' };
 export const derivedStatusTr = (s) => DERIVED_STATUS_TR[s] ?? 'Açık kayıt';
@@ -80,7 +80,7 @@ export function buildPriorityQueue(i, cap = 6) {
     }
     for (const d of i.tasks?.derived ?? []) {
         const tier = derivedTaskTier(d, i.nowMs);
-        out.push({ key: `derived:${d.sourceType}:${d.sourceId}`, objectKey: `${d.sourceType}:${d.sourceId}`, tier, kind: 'DERIVED', title: d.title, status: derivedStatusTr(d.status), objectLabel: `${entityTr(d.sourceType)} ${d.sourceId.slice(0, 8)}`,
+        out.push({ key: `derived:${d.sourceType}:${d.sourceId}`, objectKey: `${d.sourceType}:${d.sourceId}`, tier, kind: 'DERIVED', title: d.title, status: derivedStatusTr(d.status), objectLabel: `${entityTr(d.sourceType)} ${d.sourceType === 'DATA_QUALITY' ? d.sourceId : d.sourceId.slice(0, 8)}`,
             waitingMin: null, dueIso: d.due, owner: roleTr(d.role), context: null, target: { type: 'ROUTE', href: d.route.startsWith('#') ? d.route : `#${d.route}` }, actionLabel: 'Kayda git' });
     }
     // ONE event → ONE item: an alert and a task/record about the same object collapse into the most urgent entry. Two independent tasks/records are NEVER merged with each other (separate work, separate owners).

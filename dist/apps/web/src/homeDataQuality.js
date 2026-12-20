@@ -39,10 +39,16 @@ export async function loadDataQualityItems(client, session, can) {
             codes.set(p.id, p.code);
     return buildDataQualityItems({ customers, items, releasedProductIds: released, productCodes: codes });
 }
+/** KMI-080.V6-02: puanı hedefin altındaki modül, sahibinin akışına tek kalem düşer; puan düzelince kalkar. Hedef konmamışsa sunucu boş döner. */
+export async function loadLowQualityItems(client, session) {
+    const rows = await safe(() => client.rpc('data_quality_tasks', {}, session), []);
+    return (Array.isArray(rows) ? rows : []).filter((m) => m?.module && m.below === true).map((m) => ({ sourceType: 'DATA_QUALITY', sourceId: m.title, title: `Veri kalitesi düşük: ${m.title} %${m.score} (hedef %${m.threshold})${m.top ? ` — ${m.top}` : ''}`, status: 'OPEN', route: m.route, role: m.ownerRole, due: null, dataQuality: 'MODULE' }));
+}
 /** Görev kaynağına (task_floor sonucu) veri kalitesi kalemlerini ekler; asıl sonuç değişmez. */
 export async function withDataQuality(floor, client, session, can) {
-    if (!floor || !(can.customers || can.orders))
+    if (!floor)
         return floor;
-    const dq = await loadDataQualityItems(client, session, can);
+    const [rows, low] = await Promise.all([can.customers || can.orders ? loadDataQualityItems(client, session, can) : [], loadLowQualityItems(client, session)]);
+    const dq = [...rows, ...low];
     return dq.length ? { ...floor, derived: [...(floor.derived ?? []), ...dq] } : floor;
 }

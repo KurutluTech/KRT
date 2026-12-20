@@ -10,6 +10,7 @@ import { h, mount } from '../../../../packages/ui/src/h.js';
 import { KPI_DICTIONARY, REPORT_CATALOG, camelKey, reportToCsv } from '../../../../packages/domain/src/reports.js';
 import { percentLabel } from '../../../../packages/domain/src/oee.js';
 import { errorText as sharedErrorText } from '../errorText.js';
+import { KQ_CSS, dictionaryPanel, qualityPanel } from '../kpiQuality.js';
 const DOMAIN_TR = { SHIPMENT: 'Sevkiyat / Sipariş', QUALITY: 'Kalite', PURCHASING: 'Satınalma', PRODUCTION: 'Üretim', MAINTENANCE: 'Bakım',
     PLANNING: 'Planlama / Kapasite', MATERIAL: 'Malzeme / Stok', TOOLROOM: 'Takımhane', COMPETENCY: 'Yetkinlik', MANAGEMENT: 'Yönetim', ECONOMIC: 'Ekonomik (yalnız sahip)' };
 const GROUP_ORDER = ['MANAGEMENT', 'PRODUCTION', 'PLANNING', 'QUALITY', 'MAINTENANCE', 'TOOLROOM', 'MATERIAL', 'PURCHASING', 'SHIPMENT', 'COMPETENCY', 'ECONOMIC'];
@@ -53,7 +54,7 @@ function cellText(key, row) {
         return v.length ? v.join(', ') : '—';
     return v === null || v === undefined || v === '' ? '—' : String(v);
 }
-export async function renderReportsScreen(container, api, state = {}) {
+export async function renderReportsScreen(container, api, state = {}, kq = null) {
     let defs = [];
     let runs = [];
     let loadError = null;
@@ -78,7 +79,10 @@ export async function renderReportsScreen(container, api, state = {}) {
     catch {
         matrix = [];
     }
-    const go = (next) => void renderReportsScreen(container, api, next);
+    const opt = async (f) => { try { return await f(); } catch { return null; } };
+    const [dict, quality] = kq ? await Promise.all([opt(() => kq.dictionary()), opt(() => kq.quality())]) : [null, null];
+    const go = (next) => void renderReportsScreen(container, api, next, kq);
+    const kctx = { api: kq, reportTitle: (c) => titleOf(c), done: (message) => renderReportsScreen(container, api, { message }, kq) };
     const titleOf = (code) => defs.find((d) => d.code === code)?.titleTr ?? code;
     const defCard = (d) => {
         const hasDays = d.defaultParams && 'days' in d.defaultParams;
@@ -134,5 +138,5 @@ export async function renderReportsScreen(container, api, state = {}) {
     };
     const ROLE_TR = { ALL_SIGNED_IN: 'giriş yapan herkes', OWNER: 'yalnız sahip (+ sahibin yetki verdiği kişi)' };
     const matrixSection = (rows) => h('details', { 'data-testid': 'rp-matrix', style: 'margin:12px 0' }, h('summary', { style: 'font-weight:700' }, 'Kim hangi raporu görebilir?'), ...rows.map((x) => h('div', { 'data-testid': 'rp-matrix-row', 'data-code': x.code, style: 'border-top:1px solid #f1f5f9;padding:4px 0;font-size:12px;overflow-wrap:anywhere' }, h('b', {}, x.titleTr), ` · ${x.roles.map((r) => ROLE_TR[r] ?? r).join(', ')}`, x.schedules.length ? ` · plan: ${x.schedules.join(', ')}` : '')));
-    mount(container, h('div', { class: 'reports-screen', style: 'padding:0 16px;box-sizing:border-box;max-width:100%' }, h('h1', { 'data-testid': 'rp-heading' }, 'Raporlar'), h('a', { href: '#/gecmis', 'data-testid': 'rp-history-link', style: 'color:#67e8f9;font-size:13px;font-weight:700;text-decoration:none' }, 'Olay geçmişi (zaman araması) →'), h('p', { style: 'font-size:12px;color:#555' }, 'Rapor sunucuda üretilir ve değiştirilemez kayıt olarak saklanır (formül sürümü ve veri kapsamıyla). Genel raporlarda para yoktur; ekonomik rapor yalnız sahibe görünür.'), loadError ? h('div', { 'data-testid': 'rp-load-error' }, `Yüklenemedi: ${loadError}`) : null, state.error ? h('div', { 'data-testid': 'rp-error', style: 'padding:10px;border-radius:8px;background:#fee2e2' }, state.error) : null, state.message ? h('div', { 'data-testid': 'rp-message', style: 'padding:10px;border-radius:8px;background:#e0f2fe' }, state.message) : null, state.run ? runView(state.run) : null, schedule ? schedulePanel(schedule) : null, ...groups.map((g) => h('section', { 'data-testid': 'rp-group', 'data-group': g, style: 'margin:10px 0' }, h('h2', { style: 'font-size:16px;margin:6px 0' }, DOMAIN_TR[g] ?? g), ...defs.filter((d) => groupOf(d) === g).map(defCard))), matrix.length ? matrixSection(matrix) : null, h('section', { 'data-testid': 'rp-kpi-dictionary', style: 'margin:16px 0' }, h('h2', { style: 'font-size:16px' }, 'KPI sözlüğü'), ...KPI_DICTIONARY.map((k) => h('div', { 'data-testid': 'rp-kpi', 'data-code': k.code, style: 'border-top:1px solid #f1f5f9;padding:6px 0' }, h('b', {}, `${k.titleTr} (${k.unit})`), h('div', {}, `Formül: ${k.formulaTr}`), h('div', { style: 'font-size:12px;color:#64748b' }, `Kaynak: ${k.source.startsWith('report:') ? 'Rapor — ' + (REPORT_CATALOG.find((d) => d.code === k.source.slice(7))?.titleTr ?? titleOf(k.source.slice(7))) : k.source} · Veri yoksa: ${k.unknownRuleTr.replace(/CANNOT_CALCULATE/g, 'HESAPLANAMAZ')}`))))));
+    mount(container, h('div', { class: 'reports-screen', style: 'padding:0 16px;box-sizing:border-box;max-width:100%' }, h('h1', { 'data-testid': 'rp-heading' }, 'Raporlar'), h('a', { href: '#/gecmis', 'data-testid': 'rp-history-link', style: 'color:#67e8f9;font-size:13px;font-weight:700;text-decoration:none' }, 'Olay geçmişi (zaman araması) →'), h('p', { style: 'font-size:12px;color:#555' }, 'Rapor sunucuda üretilir ve değiştirilemez kayıt olarak saklanır (formül sürümü ve veri kapsamıyla). Genel raporlarda para yoktur; ekonomik rapor yalnız sahibe görünür.'), loadError ? h('div', { 'data-testid': 'rp-load-error' }, `Yüklenemedi: ${loadError}`) : null, state.error ? h('div', { 'data-testid': 'rp-error', style: 'padding:10px;border-radius:8px;background:#fee2e2' }, state.error) : null, state.message ? h('div', { 'data-testid': 'rp-message', style: 'padding:10px;border-radius:8px;background:#e0f2fe' }, state.message) : null, state.run ? runView(state.run) : null, kq ? h('style', {}, KQ_CSS) : null, kq && !state.run ? qualityPanel(Array.isArray(quality?.modules) ? quality : null, kctx) : null, schedule ? schedulePanel(schedule) : null, ...groups.map((g) => h('section', { 'data-testid': 'rp-group', 'data-group': g, style: 'margin:10px 0' }, h('h2', { style: 'font-size:16px;margin:6px 0' }, DOMAIN_TR[g] ?? g), ...defs.filter((d) => groupOf(d) === g).map(defCard))), matrix.length ? matrixSection(matrix) : null, Array.isArray(dict?.items) ? dictionaryPanel(dict, kctx) : h('section', { 'data-testid': 'rp-kpi-dictionary', style: 'margin:16px 0' }, h('h2', { style: 'font-size:16px' }, 'KPI sözlüğü'), kq ? h('div', { 'data-testid': 'rp-dict-fallback', style: 'font-size:12px;color:#b45309' }, 'Güncel sözlük okunamadı; sürüm, sorumlu ve veri zamanı bilinmiyor. Aşağıdaki formüller yerleşik listedendir.') : null, ...KPI_DICTIONARY.map((k) => h('div', { 'data-testid': 'rp-kpi', 'data-code': k.code, style: 'border-top:1px solid #f1f5f9;padding:6px 0' }, h('b', {}, `${k.titleTr} (${k.unit})`), h('div', {}, `Formül: ${k.formulaTr}`), h('div', { style: 'font-size:12px;color:#64748b' }, `Kaynak: ${k.source.startsWith('report:') ? 'Rapor — ' + (REPORT_CATALOG.find((d) => d.code === k.source.slice(7))?.titleTr ?? titleOf(k.source.slice(7))) : k.source} · Veri yoksa: ${k.unknownRuleTr.replace(/CANNOT_CALCULATE/g, 'HESAPLANAMAZ')}`))))));
 }
