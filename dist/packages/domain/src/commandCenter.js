@@ -21,6 +21,8 @@ export const ALERT_KINDS = {
     READINESS_UNKNOWN_SOON: { severity: 'MEDIUM', domain: 'PRODUCTION', label: 'Yakın planda BOM/CAM verisi yok' },
     INCOMING_QC_WAITING: { severity: 'MEDIUM', domain: 'PURCHASING', label: 'Giriş kalite bekleyen mal' },
     PURCHASE_REQUEST_WAITING: { severity: 'MEDIUM', domain: 'PURCHASING', label: 'Onay bekleyen satınalma talebi' },
+    INTEGRATION_FEED_DOWN: { severity: 'HIGH', domain: 'SYSTEM', label: 'Dışarıdan veri gelmiyor' },
+    INTEGRATION_DEVICE_SILENT: { severity: 'MEDIUM', domain: 'SYSTEM', label: 'Cihazdan veri gelmiyor' },
 };
 const RANK = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
 /** Most severe first, then the oldest first (waiting longest), then stable by title. */

@@ -6,7 +6,7 @@ import { KIND_LABEL } from './approvalsInbox.js';
 export const NOTICE_KIND_TR = { INFORMATION: 'BİLGİ', ACTION_REQUIRED: 'İŞLEM GEREKLİ', WARNING: 'UYARI', CRITICAL: 'KRİTİK', APPROVAL_REQUIRED: 'ONAY GEREKLİ', ESCALATION: 'YÜKSELTME' };
 /** Most urgent first. */
 export const NOTICE_RANK = { CRITICAL: 0, ESCALATION: 1, APPROVAL_REQUIRED: 2, ACTION_REQUIRED: 3, WARNING: 4, INFORMATION: 5 };
-const DEPT_OF_DOMAIN = { PRODUCTION: 'Üretim', QUALITY: 'Kalite', MAINTENANCE: 'Bakım', MATERIAL: 'Depo / Malzeme', PURCHASING: 'Satınalma', SHIPMENT: 'Sevkiyat' };
+const DEPT_OF_DOMAIN = { PRODUCTION: 'Üretim', QUALITY: 'Kalite', MAINTENANCE: 'Bakım', MATERIAL: 'Depo / Malzeme', PURCHASING: 'Satınalma', SHIPMENT: 'Sevkiyat', SYSTEM: 'Yönetim' };
 const WHY_ACTION = {
     MACHINE_DOWN: { why: 'Makine duruyor; planlı işler bu makinede ilerleyemez.', action: 'Arıza kaydını aç, bakım ekibini ata.' },
     QUALITY_HOLD_OPEN: { why: 'Bekletmedeki parti ilerleyemez; sevkiyat ve üretim durur.', action: 'Kalite kararı ver: serbest bırak veya reddet.' },
@@ -18,6 +18,8 @@ const WHY_ACTION = {
     READINESS_UNKNOWN_SOON: { why: 'BOM veya CAM verisi yok; iş başlatılamaz.', action: 'Mühendislikten eksik veriyi iste.' },
     INCOMING_QC_WAITING: { why: 'Giriş kalite kararı bekleyen mal depoya alınamaz.', action: 'Giriş kalite kararını ver.' },
     PURCHASE_REQUEST_WAITING: { why: 'Onay bekleyen talep malzeme tedarikini geciktirir.', action: 'Talebi onayla veya reddet.' },
+    INTEGRATION_FEED_DOWN: { why: 'Bu veriyi kullanan ekranlar eksik ya da eski bilgi gösterir.', action: 'Entegrasyon Merkezi’nde nedeni ve yapılacağı gör.' },
+    INTEGRATION_DEVICE_SILENT: { why: 'Cihazın canlı bilgisi gelmiyor.', action: 'Entegrasyon Merkezi’nde nedeni gör; bağlantıyı kontrol ettir.' },
 };
 const DECIDER_OF_KIND = { COMMERCIAL_MGMT_RELEASE: 'Yönetim', COMMERCIAL_DECISION: 'Muhasebe / Ticari onay', PURCHASE_REQUEST: 'Satınalma onayı', PURCHASE_ORDER: 'Satınalma onayı', TASK_COMPLETION: 'Görevi atayan yönetici', MAINTENANCE_TEST: 'Bakım (yetkili test)', MAINTENANCE_RELEASE: 'Bakım (yetkili test)' };
 /** One canonical object name across the sources: lower-case, singular, no table prefix. */
@@ -33,7 +35,7 @@ export function noticesFromAlerts(alerts) {
         return {
             id: `pulse:${a.kind}:${a.entityId}`, kind: a.severity === 'CRITICAL' ? 'CRITICAL' : a.severity === 'HIGH' ? 'WARNING' : 'INFORMATION',
             what: a.title || meta?.label || 'Uyarı', why: wa?.why ?? (a.detail ?? 'Fabrika akışını etkileyebilir.'), owner: DEPT_OF_DOMAIN[a.domain] ?? null,
-            action: wa?.action ?? 'Kaydı aç ve durumu kontrol et.', record: { type: a.entityType, id: a.entityId || null, label: a.detail ?? a.title, href: null }, since: a.since, source: 'PULSE', alsoFrom: [], objectKey: objectKeyOf(a.entityType, a.entityId || null),
+            action: wa?.action ?? 'Kaydı aç ve durumu kontrol et.', record: { type: a.entityType, id: a.entityId || null, label: a.detail ?? a.title, href: a.entityType === 'INTEGRATION' ? '#/cihazlar' : null }, since: a.since, source: 'PULSE', alsoFrom: [], objectKey: objectKeyOf(a.entityType, a.entityId || null),
         };
     });
 }

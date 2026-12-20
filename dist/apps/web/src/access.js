@@ -58,7 +58,8 @@ export const OPEN_RULES = {
     // /ik-merkezi: her oturum açmış kullanıcıya açık (kendi verisi); sunucu RPC'leri yalnız SELF veri döndürür. /ik-yonetim: yalnız yönetim yetkileri; asıl sınır sunucudadır.
     '/ik-yonetim': { any: ['PERSONNEL_MANAGE', 'PUANTAJ_MANAGE', 'PUANTAJ_APPROVE', 'PUANTAJ_BONUS_MANAGE', 'ACADEMY_MANAGE', 'COMPETENCY_APPROVE', 'GECKO_MAPPING_VERIFY', 'ACCOUNTING_MUTATION'] },
     '/giris-cikis': { any: ['GECKO_ATTENDANCE_VIEW', 'GECKO_SYNC_RUN', 'GECKO_VIEW_GRANT', 'GECKO_MAPPING_VERIFY'] },
-    '/cihazlar': { any: ['DEVICE_MANAGE'] },
+    // r68 Entegrasyon Merkezi: sunucu (integration_center) aynı iki yetkiyi denetler; cihaz kaydı yine yalnız DEVICE_MANAGE.
+    '/cihazlar': { any: ['DEVICE_MANAGE', 'GECKO_ATTENDANCE_VIEW'] },
     '/tahsis': { any: ['QUALITY_REJECT', 'OPERATION_QC_RECORD', 'FIRST_PIECE_APPROVE', 'QUALITY_HOLD_RELEASE'] },
     '/kalite': { any: ['FIRST_PIECE_APPROVE', 'QUALITY_HOLD_RELEASE', 'QUALITY_REJECT', 'OPERATION_QC_RECORD', 'FINAL_PRODUCTION_RELEASE'] },
     '/sevkiyat': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'COMMERCIAL_RELEASE', 'MANAGEMENT_RELEASE'] },

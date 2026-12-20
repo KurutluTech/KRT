@@ -151,7 +151,7 @@ export const NAV_TREE = [
             { path: '/ekonomi', label: 'Ekonomi & Kararlar', icon: 'lock' },
         ] },
     { id: 'it', short: 'BT', title: 'BT & SİSTEM YÖNETİMİ', icon: 'chip', items: [
-            { path: '/cihazlar', label: 'Cihaz Entegrasyonları', icon: 'chip' },
+            { path: '/cihazlar', label: 'Entegrasyon Merkezi', icon: 'chip' },
             { path: '/ana-veri-aktarim', label: 'Ana Veri Aktarımı', icon: 'upload' },
             { path: '/personel-aktarim', label: 'Personel Aktarımı', icon: 'upload' },
             { path: '/yetkinlik-aktarim', label: 'Yetkinlik Aktarımı', icon: 'upload' },

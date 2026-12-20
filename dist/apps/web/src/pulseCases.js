@@ -24,6 +24,8 @@ export function scanState(f) {
 }
 const day = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('.') : null);
 export function impactText(c) {
+    if (c.kind === 'INTEGRATION_FEED_DOWN') return 'Bu veriyi kullanan ekranlar eksik ya da eski bilgi gösterir';
+    if (c.kind === 'INTEGRATION_DEVICE_SILENT') return 'Bu cihazın canlı bilgisi gelmiyor';
     const i = c.impact; if (!i) return 'İş etkisi bilinmiyor';
     const due = i.nextDue ? ` · ${c.entityType === 'PURCHASE_REQUEST' ? 'ihtiyaç' : 'termin'} ${day(i.nextDue)}` : '';
     if (c.entityType === 'MACHINE') return i.workOrders ? `Bu tezgâhta ${i.workOrders} açık iş emri${i.nextDue ? ` · en yakın termin ${day(i.nextDue)}` : ' · termin bilinmiyor'}` : 'Bu tezgâhta açık iş emri yok';
