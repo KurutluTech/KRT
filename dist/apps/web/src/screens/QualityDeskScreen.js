@@ -85,7 +85,9 @@ export async function renderQualityDesk(container, api, o) {
         const dr = inspDraft.get(it.key) ?? {};
         const f = (id, ph, w = '9em') => { const e = h('input', { type: 'text', placeholder: ph, 'aria-label': ph, style: `width:${w}`, 'data-testid': `qd-insp-${id}` }); if (dr[id] !== undefined)
             e.value = dr[id]; e.addEventListener('input', () => inspDraft.set(it.key, { ...(inspDraft.get(it.key) ?? {}), [id]: e.value })); return e; };
-        const mat = f('material', 'Malzeme (ör. 4140)'), dia = f('dia', 'Çap mm', '6em'), len = f('len', 'Çubuk boyu mm', '8em'), cnt = f('count', 'Çubuk adedi', '7em'), slot = f('lot', 'Tedarikçi lot no'), cert = f('cert', 'Sertifika no'), loc = f('loc', 'Depo yeri');
+        const mat = f('material', 'Malzeme (ör. 4140)'), dia = f('dia', 'Çap mm', '6em'), len = f('len', 'Çubuk boyu mm', '8em'), cnt = f('count', 'Çubuk adedi', '7em'), slot = f('lot', 'Tedarikçi lot no'), cert = f('cert', 'Sertifika no'), heat = f('heat', 'Şarj (döküm) no'), loc = f('loc', 'Depo yeri');
+        if (dr['heat'] === undefined && it.ref.heatNo)
+            heat.value = it.ref.heatNo;
         if (dr['count'] === undefined)
             cnt.value = String(it.qty ?? '');
         const own = h('select', { 'aria-label': 'Malzeme sahibi', 'data-testid': 'qd-insp-owner' }, h('option', { value: 'KURUTLU' }, 'Kurutlu malzemesi'), h('option', { value: 'CUSTOMER' }, 'Müşteri malzemesi'));
@@ -98,11 +100,13 @@ export async function renderQualityDesk(container, api, o) {
                 return refuse('Malzeme, çap, çubuk boyu, çubuk adedi ve tedarikçi lot no zorunlu.');
             if (decision === 'REJECT' && !reasonOk(n()))
                 return refuse(`Red gerekçesi en az ${QD_MIN_REASON} karakter olmalı.`);
-            void act(() => api.incomingInspection({ stockLotId: it.ref.stockLotId, materialType: mat.value.trim(), diaMm: num(dia), barLengthMm: num(len), barCount: Math.round(num(cnt)), supplierLotNo: slot.value.trim(), certificateNo: cert.value.trim() || null, ownership: own.value, decision, location: loc.value.trim() || null, reason: n() || null }), decision === 'ACCEPT' ? 'Giriş muayenesi kaydedildi: kabul — lot kullanılabilir.' : 'Giriş muayenesi kaydedildi: reddedildi — lot hurdaya ayrıldı.');
+            const hv = heat.value.trim();
+            // Şarj önce yazılır: geçersizse muayene kararı da verilmez. Muayene reddedilirse aynı şarjla tekrar denenebilir.
+            void act(async () => { if (hv && hv !== (it.ref.heatNo ?? '')) await api.setHeat(it.ref.stockLotId, hv, n()); await api.incomingInspection({ stockLotId: it.ref.stockLotId, materialType: mat.value.trim(), diaMm: num(dia), barLengthMm: num(len), barCount: Math.round(num(cnt)), supplierLotNo: slot.value.trim(), certificateNo: cert.value.trim() || null, ownership: own.value, decision, location: loc.value.trim() || null, reason: n() || null }); }, decision === 'ACCEPT' ? `Giriş muayenesi kaydedildi: kabul — lot kullanılabilir.${hv ? '' : ' Şarj no yazılmadı.'}` : 'Giriş muayenesi kaydedildi: reddedildi — lot hurdaya ayrıldı.');
         };
         const ok = o.can('QUALITY_HOLD_RELEASE');
         const rej = o.can('QUALITY_REJECT');
-        const det = h('details', { 'data-testid': 'qd-insp' }, h('summary', {}, 'Muayene bilgisiyle kabul / red'), h('div', { class: 'row' }, mat, dia, len, cnt, slot, cert, own, loc), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b ok', disabled: !ok, title: ok ? '' : NOACT, 'data-testid': 'qd-insp-accept', onClick: () => go('ACCEPT') }, 'Muayeneyi kaydet ve kabul et'), h('button', { type: 'button', class: 'b bad', disabled: !rej, title: rej ? '' : NOACT, 'data-testid': 'qd-insp-reject', onClick: () => go('REJECT') }, 'Muayeneyi kaydet ve reddet')));
+        const det = h('details', { 'data-testid': 'qd-insp' }, h('summary', {}, 'Muayene bilgisiyle kabul / red'), h('div', { class: 'row' }, mat, dia, len, cnt, slot, cert, heat, own, loc), h('div', { class: 'row' }, h('button', { type: 'button', class: 'b ok', disabled: !ok, title: ok ? '' : NOACT, 'data-testid': 'qd-insp-accept', onClick: () => go('ACCEPT') }, 'Muayeneyi kaydet ve kabul et'), h('button', { type: 'button', class: 'b bad', disabled: !rej, title: rej ? '' : NOACT, 'data-testid': 'qd-insp-reject', onClick: () => go('REJECT') }, 'Muayeneyi kaydet ve reddet')));
         det.open = dr['open'] === '1';
         det.addEventListener('toggle', () => inspDraft.set(it.key, { ...(inspDraft.get(it.key) ?? {}), open: det.open ? '1' : '0' }));
         return [det];

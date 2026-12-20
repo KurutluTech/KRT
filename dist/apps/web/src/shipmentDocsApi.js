@@ -6,7 +6,7 @@ export function createShipmentDocsApi(client, session) {
         shipments: () => sel('shipments', { columns: 'id,stock_lot_id,status,delivery_note_no,created_at', filters: { status: 'in.(DRAFT,DISPATCHED,DELIVERED)' }, order: 'created_at.desc', limit: 200 }),
         lines: (ids) => (ids.length ? sel('shipment_lines', { columns: 'id,shipment_id,stock_lot_id,qty', filters: { shipment_id: `in.(${ids.join(',')})` }, limit: 1000 }) : []),
         docs: (ids) => (ids.length ? sel('shipment_documents', { columns: 'id,shipment_id,doc_type,doc_no,qty,status,prepared_by,prepared_at,decided_by,decided_at,decision_reason', filters: { shipment_id: `in.(${ids.join(',')})` }, order: 'prepared_at.desc', limit: 1000 }) : []),
-        lots: () => sel('stock_lots', { columns: 'id,work_order_id,qty,state', filters: { work_order_id: 'not.is.null', state: 'in.(AVAILABLE,RESERVED,STAGED,SHIPPED)' }, limit: 1000 }),
+        lots: () => sel('stock_lots', { columns: 'id,lot_no,work_order_id,qty,state', filters: { work_order_id: 'not.is.null', state: 'in.(AVAILABLE,RESERVED,STAGED,SHIPPED)' }, limit: 1000 }),
         workOrders: (ids) => (ids.length ? sel('work_orders', { columns: 'id,order_item_id', filters: { id: `in.(${ids.join(',')})` }, limit: 1000 }) : []),
         approvals: (lotIds) => (lotIds.length ? sel('commercial_approvals', { columns: 'id,stock_lot_id,status', filters: { stock_lot_id: `in.(${lotIds.join(',')})` }, limit: 1000 }) : []),
         create: (lot) => rpc('create_shipment', { p_stock_lot_id: lot }),

@@ -104,7 +104,7 @@ export function buildDepartmentHome(wsId, i) {
             const rows = l ? (cockpit === 'SHIPPING' ? l.filter((x) => x.state === 'STAGED' || x.state === 'AVAILABLE' || x.state === 'SHIPPED') : l) : null;
             return base({ analyticsTitle: cockpit === 'SHIPPING' ? 'Sevkiyat lotları — durum' : 'Stok lotları — durum', bars: rows ? count(rows, (x) => x.state) : null, barsReason: rows ? null : 'stok lotları okunamadı — veri yok',
                 recordsTitle: cockpit === 'SHIPPING' ? 'Sevkiyat lotları' : 'Stok lotları', columns: ['Lot', 'Durum', 'Adet'], records: rows ? rows.map((x) => rec(x.id, [x.id.slice(0, 8), statusTr(x.state), String(x.qty)], wolink(x.workOrderId), toneOf(x.state))) : null, recordsReason: rows ? null : 'stok lotları okunamadı — veri yok',
-                exceptions: rows ? rows.filter((x) => x.state === 'HOLD' || x.state === 'SCRAP').slice(0, 8).map((x) => ({ text: `Lot ${x.id.slice(0, 8)}: ${statusTr(x.state)} (${x.qty} adet)`, href: wolink(x.workOrderId), tone: 'red' })) : [] });
+                exceptions: rows ? rows.filter((x) => x.state === 'HOLD' || x.state === 'SCRAP').slice(0, 8).map((x) => ({ text: `Lot ${x.lotNo ?? x.id.slice(0, 8)}: ${statusTr(x.state)} (${x.qty} adet)`, href: wolink(x.workOrderId), tone: 'red' })) : [] });
         }
         case 'PURCHASING': {
             const p = i.pos ?? null, ln = i.poLines ?? null;

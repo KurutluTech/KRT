@@ -214,8 +214,8 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
                     status: pill(o.status, o.status === 'CLOSED' || o.status === 'SHIPPED' ? 'ok' : o.status === 'CANCELLED' ? 'bad' : ''), kpis: [{ label: 'Kalem', value: String(items.length) }, { label: 'Sipariş adedi', value: num(q) }, { label: 'Sevk edilen', value: num(sh) }, { label: 'Kalan yükümlülük', value: num(Math.max(0, q - sh)) }, { label: 'En yakın termin', value: due ?? 'BİLİNMİYOR' }] };
             }
             case 'STOCK_LOT': {
-                const l = await one('stock_lots', 'id,work_order_id,qty,state,created_at,updated_at', id);
-                return { kind, id, title: `Parti ${id.slice(0, 8).toUpperCase()}`, subtitle: `${num(l.qty)} adet`, createdAt: l.createdAt, links: l.workOrderId ? [{ kind: 'WORK_ORDER', id: l.workOrderId, label: 'İş emri' }] : [],
+                const l = await one('stock_lots', 'id,lot_no,heat_no,work_order_id,qty,state,created_at,updated_at', id);
+                return { kind, id, title: `Parti ${l.lotNo ?? id.slice(0, 8).toUpperCase()}`, subtitle: `${num(l.qty)} adet${l.heatNo ? ` · Şarj ${l.heatNo}` : ''}`, createdAt: l.createdAt, links: l.workOrderId ? [{ kind: 'WORK_ORDER', id: l.workOrderId, label: 'İş emri' }] : [],
                     status: pill(l.state, l.state === 'SHIPPED' ? 'ok' : l.state === 'HOLD' || l.state === 'SCRAP' ? 'bad' : 'info'), kpis: [{ label: 'Adet', value: num(l.qty) }, { label: 'Durum', value: l.state }, { label: 'Son işlem', value: ts(l.updatedAt) }] };
             }
             case 'SUPPLIER': {

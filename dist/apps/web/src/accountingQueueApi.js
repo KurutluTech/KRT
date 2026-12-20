@@ -1,7 +1,7 @@
 import { auditedRpc } from './auditedRpc.js';
 const inList = (ids) => `in.(${ids.join(',')})`;
 export function createAccountingQueueApi(client, session) {
-    const LOT_COLS = 'id,work_order_id,qty,state';
+    const LOT_COLS = 'id,lot_no,work_order_id,qty,state';
     const withProducts = async (rows) => {
         const out = rows.map((r) => ({ ...r, productCode: null }));
         if (out.length === 0)

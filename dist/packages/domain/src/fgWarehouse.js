@@ -9,6 +9,8 @@ export const FG_GAP_TR = {
     LOT_IN_WIP: 'Lot henüz üretimde (WIP).',
 };
 export const gapText = (g) => (g ? FG_GAP_TR[g] ?? `Engel: ${g}` : null);
+/** r57: sunucunun bildirdiği ilk parça eksiği. null = etiket basılabilir. */
+export const labelGapText = (g) => (!g ? null : g === 'iş emri' ? 'Etiket basılamaz: iş emrinin ilk parça onayı yok.' : `Etiket basılamaz: ilk parça onayı bekleyen ${g}.`);
 /** Ekranda gösterilecek işlemler. Sunucu yine her işlemi ayrıca denetler. */
 export function lotActions(lot) {
     const a = [];
@@ -20,8 +22,8 @@ export function lotActions(lot) {
         a.push('HOLD');                    // bekletmeye al (gerekçeli)
     if (['AVAILABLE', 'RESERVED', 'STAGED'].includes(lot.state) && !lot.gap && !lot.shipmentId)
         a.push('SHIPMENT');                // sevkiyat taslağı aç (create_shipment)
-    if (!lot.labelCode)
-        a.push('LABEL');                   // lot etiketi (mevcut etiket ekranı)
+    if (!lot.labelCode && !lot.labelGap)
+        a.push('LABEL');                   // lot etiketi; ilk parça onayı eksikse (labelGap) düğme yok, neden yazılır (r57)
     return a;
 }
 /** Üst özet: tüm (pilot olmayan) sipariş kalemlerinin toplamı. Sunucu değerleri toplanır; yeniden hesaplanmaz. */

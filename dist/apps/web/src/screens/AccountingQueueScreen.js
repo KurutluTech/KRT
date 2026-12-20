@@ -23,7 +23,7 @@ export async function renderAccountingQueueScreen(container, api, state = {}) {
         return;
     }
     const lotOf = (id) => lots.find((l) => l.id === id) ?? free.find((l) => l.id === id) ?? null;
-    const lotLabel = (id) => { const l = lotOf(id); return l ? `${l.productCode ?? 'ürün ?'} · ${l.qty} adet · İE ${l.workOrderId.slice(0, 8)}` : `Parti ${id.slice(0, 8)}`; };
+    const lotLabel = (id) => { const l = lotOf(id); return l ? `${l.lotNo ? l.lotNo + ' · ' : ''}${l.productCode ?? 'ürün ?'} · ${l.qty} adet · İE ${l.workOrderId.slice(0, 8)}` : `Parti ${id.slice(0, 8)}`; };
     const pending = approvals.filter((a) => a.status === 'PENDING');
     const decided = approvals.filter((a) => a.status !== 'PENDING');
     const waitingMgmt = pending.filter((a) => !a.managementReleasedAt);

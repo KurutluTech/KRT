@@ -32,8 +32,8 @@ export function createQualityDeskApi(c, s) {
             ]);
             let incoming = null;
             if (receipts) {
-                const lots = await attempt(() => c.select('stock_lots', { columns: 'id,state', filters: { state: 'eq.HOLD' }, limit: 1000 }, s));
-                incoming = lots ? receipts.filter((r) => r.stockLotId).map((r) => ({ receiptId: r.id, stockLotId: r.stockLotId, qty: r.qtyReceived, receivedAt: r.receivedAt, lotState: lots.some((l) => l.id === r.stockLotId) ? 'HOLD' : 'DECIDED' })) : null;
+                const lots = await attempt(() => c.select('stock_lots', { columns: 'id,state,lot_no,heat_no', filters: { state: 'eq.HOLD' }, limit: 1000 }, s));
+                incoming = lots ? receipts.filter((r) => r.stockLotId).map((r) => ({ receiptId: r.id, stockLotId: r.stockLotId, qty: r.qtyReceived, receivedAt: r.receivedAt, lotNo: lots.find((l) => l.id === r.stockLotId)?.lotNo ?? null, heatNo: lots.find((l) => l.id === r.stockLotId)?.heatNo ?? null, lotState: lots.some((l) => l.id === r.stockLotId) ? 'HOLD' : 'DECIDED' })) : null;
             }
             const woIds = [...(workOrders ?? []).map((w) => w.id), ...(ops ?? []).map((o) => o.workOrderId), ...(holds ?? []).map((x) => x.workOrderId), ...(ncrs ?? []).map((x) => x.workOrderId), ...(opTashih ?? []).map((r) => r.workOrderId)];
             const pf = await fetchPilotFlags(c, s, woIds);
@@ -52,6 +52,7 @@ export function createQualityDeskApi(c, s) {
         splitNcr: async (id, qty, reason) => { await c.rpc('split_quality_ncr', { p_ncr_id: id, p_split_qty: qty, p_reason: reason }, s); },
         openOperationCase: async (op, qty, reason, src) => { await c.rpc('open_operation_tahsis_ncr', { p_operation_id: op, p_qty: qty, p_reason: reason, p_detection_source: src, p_client_request_id: crypto.randomUUID() }, s); },
         incomingDecision: async (lot, d, reason) => { await pur.recordIncomingQualityDecision(lot, d, reason || undefined); },
+        setHeat: async (lot, heat, reason) => { await c.rpc('lot_heat_set', { p_lot: lot, p_heat: heat, p_reason: reason || null }, s); },
         incomingInspection: async (i) => { await c.rpc('record_incoming_inspection', { p_lot: i.stockLotId, p_material_type: i.materialType, p_dia: i.diaMm, p_bar_length: i.barLengthMm, p_bar_count: i.barCount, p_supplier_lot: i.supplierLotNo, p_certificate: i.certificateNo, p_ownership: i.ownership, p_decision: i.decision, p_location: i.location, p_reason: i.reason }, s); },
         finalRelease: async (wo, reason) => { await wos.transition(wo, 'COMPLETED', reason); },
     };

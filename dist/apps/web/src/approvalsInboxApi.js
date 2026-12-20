@@ -81,9 +81,9 @@ export function createApprovalsInboxApi(client, session, opts = {}) {
             const lotWo = new Map();
             if (lotIds.length) {
                 try { // label only; if a hop fails the lot is shown by id and the failure is reported
-                    const lots = await client.select('stock_lots', { columns: 'id,work_order_id,qty', filters: { id: inList(lotIds) } }, session);
+                    const lots = await client.select('stock_lots', { columns: 'id,lot_no,work_order_id,qty', filters: { id: inList(lotIds) } }, session);
                     for (const l of lots) {
-                        lotLabels.set(l.id, `Parti ${l.id.slice(0, 8)} · ${l.qty} adet · İE ${l.workOrderId.slice(0, 8)}`);
+                        lotLabels.set(l.id, `Parti ${l.lotNo ?? l.id.slice(0, 8)} · ${l.qty} adet · İE ${l.workOrderId.slice(0, 8)}`);
                         lotWo.set(l.id, l.workOrderId);
                     }
                 }

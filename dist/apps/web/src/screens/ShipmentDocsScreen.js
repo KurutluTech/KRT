@@ -35,7 +35,7 @@ export async function renderShipmentDocsScreen(container, { api, canPrepare = fa
         const item = itemOfLot.get(s.stockLotId);
         const out = [h('div', { class: 'sd-row' }, h('strong', {}, `Sevkiyat ${s.id.slice(0, 8)}`), h('span', { class: 'sd-pill', 'data-testid': 'sd-status' }, ST[s.status] ?? s.status),
             h('span', { 'data-testid': 'sd-total' }, `Toplam sevk: ${v.total} adet · ${sl.length} lot`))];
-        out.push(h('div', { 'data-testid': 'sd-lines' }, ...sl.map((l) => h('div', { class: 'sd-row', 'data-testid': 'sd-line' }, h('span', {}, `Lot ${l.stockLotId.slice(0, 8)}`), h('span', {}, `${l.qty} adet · ${lotMap.get(l.stockLotId)?.state ?? '?'}`),
+        out.push(h('div', { 'data-testid': 'sd-lines' }, ...sl.map((l) => h('div', { class: 'sd-row', 'data-testid': 'sd-line' }, h('span', {}, `Lot ${lotMap.get(l.stockLotId)?.lotNo ?? l.stockLotId.slice(0, 8)}`), h('span', {}, `${l.qty} adet · ${lotMap.get(l.stockLotId)?.state ?? '?'}`),
             (canPrepare && s.status === 'DRAFT' && !v.locked && l.stockLotId !== s.stockLotId) ? h('button', { type: 'button', 'data-testid': 'sd-rm', 'data-lot': l.stockLotId, onClick: () => run(() => api.removeLot(s.id, l.stockLotId), 'Lot sevkiyattan çıkarıldı (belgeler yeniden hazırlanmalı).') }, 'Çıkar') : h('span', {}))))); 
         if (canPrepare && s.status === 'DRAFT' && !v.locked) {
             const cands = candidateLots(lots, liveLots, itemOfLot, item);

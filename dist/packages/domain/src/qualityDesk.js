@@ -65,7 +65,7 @@ export function buildQualityDesk(i) {
         const w = i.incoming.filter((r) => r.lotState === 'HOLD');
         counts.INCOMING = w.length;
         for (const r of w)
-            items.push({ key: `IN:${r.receiptId}`, kind: 'INCOMING', workOrderId: null, title: `Mal kabul lotu ${r.stockLotId.slice(0, 8)}`, detail: `${r.qty} adet teslim alındı — giriş kalite kararı bekliyor (HOLD)`, since: r.receivedAt, ageHours: hoursSince(r.receivedAt, i.nowIso), tone: 'amber', ref: { stockLotId: r.stockLotId }, qty: r.qty });
+            items.push({ key: `IN:${r.receiptId}`, kind: 'INCOMING', workOrderId: null, title: `Mal kabul lotu ${r.lotNo ?? r.stockLotId.slice(0, 8)}`, detail: `${r.qty} adet teslim alındı — giriş kalite kararı bekliyor (HOLD)`, since: r.receivedAt, ageHours: hoursSince(r.receivedAt, i.nowIso), tone: 'amber', ref: { stockLotId: r.stockLotId, heatNo: r.heatNo ?? null }, qty: r.qty });
     }
     items.sort((a, b) => RANK[a.kind] - RANK[b.kind] || (b.ageHours ?? -1) - (a.ageHours ?? -1));
     const history = [

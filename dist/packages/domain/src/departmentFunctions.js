@@ -42,7 +42,7 @@ export const DEPT_FUNCTIONS = {
         A('İlk parça kararı', '/kalite'),
         A('Quality HOLD ve serbest bırakma', '/kalite'),
         A('TAHSİS (ölçü düzeltme)', '/tahsis'),
-        P('İlk parça ölçüm girişi', '/kalite', 'Ölçüm girişi ve tolerans kontrolü var; kanıt fotoğrafı ve etiket şartı planlı.', 'KMI-040', { href: '?k=FIRST_PIECE' }),
+        P('İlk parça ölçüm girişi', '/kalite', 'Ölçüm girişi, tolerans kontrolü ve etiket şartı var; kanıt fotoğrafı planlı.', 'KMI-040', { href: '?k=FIRST_PIECE' }),
         P('Proses içi kontrol (in-process)', '/kalite', 'Elle ölçüm, eğilim ve SPC var; ölçüm cihazı bağlantısı ve kanıt fotoğrafı yok.', 'KMI-041'),
     ],
     tool: [
@@ -80,7 +80,7 @@ export const DEPT_FUNCTIONS = {
     wh: [
         A('Stok ve lotlar', '/depo'),
         P('Canonical stok hareketleri', '/depo', 'Hareket kaydı var; tam defter ve ayrıştırılmış görünüm planlı.', 'KMI-057'),
-        L('Lokasyon, LOT ve sayım', 'Planlı; sayım ve raf lokasyonu yok.', 'KMI-058'),
+        L('Lokasyon, LOT ve sayım', 'Okunur lot no ve hammadde şarj no var; sayım ve raf lokasyonu planlı.', 'KMI-058'),
         L('Üretime çıkış ve WIP', 'Planlı; ara stok izleme yok.', 'KMI-059'),
         A('Bitmiş ürün deposu', '/mamul-depo', { pkg: 'KMI-060', rel: 'r38' }),
         P('Depo özeti', '/departman', 'Durum dağılımı ve istisnalar bu departmanın ana ekranında; stok riski hesabı yok.', 'KMI-056', { href: '?d=wh' }),

@@ -33,7 +33,7 @@ export async function renderDepartmentScreen(container, api, kind) {
     const woRow = (w, pill) => h('div', { class: 'row', 'data-testid': 'dept-row', 'data-id': w.id }, h('a', { href: `#/is-emirleri?wo=${w.id}` }, wLabel(w)), h('span', {}, `${w.qtyProduced}/${w.qtyPlanned} adet`), w.qtyScrap > 0 ? h('span', { class: 'pill bad' }, `hurda ${w.qtyScrap}`) : null, h('span', { class: `pill ${pill[1]}` }, pill[0]), w.dueDate ? h('span', { class: 'mut' }, `termin ${w.dueDate}`) : null);
     const lotRow = (l) => {
         const w = woById.get(l.workOrderId);
-        return h('div', { class: 'row', 'data-testid': 'dept-row', 'data-id': l.id }, h('a', { href: `#/is-emirleri?lot=${l.id}` }, w ? wLabel(w) : `Lot ${l.id.slice(0, 8)}`), h('span', {}, `${l.qty} adet`), h('span', { class: `pill ${l.state === 'HOLD' || l.state === 'SCRAP' ? 'bad' : l.state === 'STAGED' || l.state === 'AVAILABLE' ? 'ok' : ''}` }, LOT_STATE_TR[l.state] ?? l.state));
+        return h('div', { class: 'row', 'data-testid': 'dept-row', 'data-id': l.id }, h('a', { href: `#/is-emirleri?lot=${l.id}` }, w ? wLabel(w) : `Lot ${l.lotNo ?? l.id.slice(0, 8)}`), h('span', {}, `${l.qty} adet`), h('span', { class: `pill ${l.state === 'HOLD' || l.state === 'SCRAP' ? 'bad' : l.state === 'STAGED' || l.state === 'AVAILABLE' ? 'ok' : ''}` }, LOT_STATE_TR[l.state] ?? l.state));
     };
     const section = (title, rows, empty, testid) => h('section', { class: 'panel', 'data-testid': testid }, h('h2', {}, `${title} (${rows.length})`), rows.length ? h('div', {}, ...rows) : h('div', { class: 'empty' }, empty));
     let body = [];
