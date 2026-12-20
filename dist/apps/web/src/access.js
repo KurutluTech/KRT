@@ -97,7 +97,7 @@ export function withServerDecisions(base, rows) {
     return { ...base, viewGranted: granted, viewDenied: denied, matrixLoaded: true };
 }
 /** r47 (Ender, 19.12.2026): yalnız BAKIM rolü olan kişi şimdilik yalnız bakım ekranlarını görür. Kamera kendi kuralıyla (Ender'in vereceği izin) açılır. Yalnız gezinme; yetkiyi sunucu verir. */
-export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/bakim-depo', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar'];
+export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/bakim-depo', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar', '/akademi'];
 export const isMaintenanceOnly = (a) => !a?.owner && (a?.roles ?? []).length > 0 && a.roles.every((r) => r === 'MAINTENANCE');
 export function canOpen(path, a) {
     if (isMaintenanceOnly(a) && !MAINTENANCE_ONLY_PATHS.includes(path))

@@ -8,7 +8,7 @@ import { selReal, installPilotDecorator } from './pilotMark.js';
 import { h, mount } from '../../../packages/ui/src/h.js';
 import { createKmiNextClient } from '../../../packages/data-client/src/client.js';
 import { renderTerminalScreen, rememberedMachine, remember as rememberMachine } from './screens/TerminalScreen.js';
-import { canOpen, featuredPaths, landingPath, NO_ACCESS, withServerDecisions } from './access.js';
+import { canOpen, featuredPaths, isMaintenanceOnly, landingPath, NO_ACCESS, withServerDecisions } from './access.js';
 import { renderCustomersScreen } from './screens/CustomersScreen.js';
 import { renderQuotesScreen } from './screens/QuotesScreen.js';
 import { createQuotesApi } from './quotesApi.js';
@@ -63,6 +63,7 @@ import { renderHrAdminScreen } from './screens/HrAdminScreen.js';
 import { createHrApi } from './hrApi.js';
 import { createCostPayApi } from './costPayApi.js';
 import { renderAcademyScreen } from './screens/AcademyScreen.js';
+import { renderAcademyPage } from './guideLibrary.js';
 import { createAcademyApi } from './academyApi.js';
 import { renderPassportScreen } from './screens/PassportScreen.js';
 import { renderEconomicsScreen } from './screens/EconomicsScreen.js';
@@ -521,7 +522,7 @@ export const ROUTES = [
     { path: '/ik-yonetim', label: 'İK Yönetimi (katalog · puantaj · Academy · prim)', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => renderHrAdminScreen(el, createHrApi(c, s), { panel: q.get('panel') || undefined }) },
     { path: '/giris-cikis', label: 'Giriş-Çıkış (GEÇKO)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderGeckoScreen(el, createGeckoApi(c, s)) },
     { path: '/yetkinlik-aktarim', label: 'Yetkinlik geçmişi aktarımı', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderCompetencyImportScreen(el, createCompetencyImportApi(c, s)) },
-    { path: '/akademi', label: 'Akademi & Yetkinlik', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderAcademyScreen(el, createAcademyApi(c, s)) },
+    { path: '/akademi', label: 'Akademi & Yetkinlik', group: 'Yönetim', inMenu: true, render: (el, c, s, q, a) => renderAcademyPage(el, isMaintenanceOnly(a), (body) => renderAcademyScreen(body, createAcademyApi(c, s))) },
     { path: '/fizibilite', label: 'Teknik Fizibilite (parça · malzeme · üretilebilirlik)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderFeasibilityScreen(el, createFeasibilityApi(c, s)) },
     { path: '/teklifler', label: 'Teklifler (talep · fizibilite · teklif · onay)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderQuotesScreen(el, createQuotesApi(c, s)) },
     { path: '/musteriler', label: 'Müşteriler (kartlar)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderEntityGalleryScreen(el, galleryDeps(c, s), { kind: 'CUSTOMER', listHref: '#/musteriler-liste', listLabel: 'Kişiler · şartlar · teslimat (liste)' }) },
@@ -1118,7 +1119,7 @@ export async function startApp(root, opts = {}) {
                 const sectionEl = (sct) => {
                     const dh = deptHomeId(sct);
                     const open = isOpen(sct);
-                    const fl = open && sct === activeSec && dh ? resolveFunctions(sct.id, (pp) => canOpen(pp, access)) : null;
+                    const fl = open && sct === activeSec && dh ? (resolveFunctions(sct.id, (pp) => canOpen(pp, access))?.filter((f) => f.link || !isMaintenanceOnly(access)) ?? null) : null; // r65: yalnız bakım gören kişiye açamayacağı satır gösterilmez; işlev listesi olmayan bölüm (BT) boş geçer
                     const covered = new Set((fl ?? []).filter((f) => f.link && f.path && f.path !== '/departman').map((f) => f.path)); // one implementation, one menu entry: a page the function list already links is not repeated
                     const rows = sct.items.filter((it) => !covered.has(it.path)).map((it) => {
                         const a = navLink(it, 'app-nav-item');

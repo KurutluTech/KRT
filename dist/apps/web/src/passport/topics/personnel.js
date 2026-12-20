@@ -38,7 +38,7 @@ export function personnelTopics(ctx, p) {
     return [
         // ---- Kimlik & iş
         { ...T('kimlik', 'Kimlik ve iş bilgisi', 'user', 'Kimlik', { summary: 'Unvan, sicil, sistem rolü' }), render: (host) => {
-                host.replaceChildren(sectionHost(ctx, [kv('Kayıt', [['Ad Soyad', p.name], ['Sicil no', orNA(p.employeeNo)], ['Sistem rolü (yetki)', (p.roles ?? []).map((r) => ROLE_TR[r] ?? r).join(', ') || NA], ['Durum', pill(p.active ? 'Aktif' : 'Pasif', p.active ? 'ok' : 'bad')]], 'Sistem rolü bir yetki kümesidir; İŞ UNVANI değildir. Doğrulanmış unvan aşağıdaki kayıttan gelir.')]), attrsPanel(store, 'İş unvanı ve eğitim özeti', ['JOB_TITLE', 'EDUCATION_NOTE'], { testid: 'ps-person-attrs' }));
+                host.replaceChildren(sectionHost(ctx, [kv('Kayıt', [['Ad Soyad', p.name], ['Sicil no', orNA(p.employeeNo)], ['Sistem rolü (yetki)', (p.roles ?? []).map((r) => ROLE_TR[r] ?? r).join(', ') || NA], ['Durum', pill(p.active ? 'Aktif' : 'Pasif', p.active ? 'ok' : 'bad')]], 'Sistem rolü bir yetki kümesidir; İŞ UNVANI değildir. Doğrulanmış unvan aşağıdaki kayıttan gelir.')]), attrsPanel(store, 'İş unvanı ve eğitim özeti', ['JOB_TITLE', 'EDUCATION_NOTE', 'HIRE_DATE'], { testid: 'ps-person-attrs' }));
             } },
         { ...T('bolum', 'Bölüm, görev, vardiya', 'clock', 'Kimlik', { summary: p.department ? `${p.department}${p.shiftCode ? ` · vardiya ${p.shiftCode}` : ''}` : 'Bölüm girilmemiş' }),
             render: (host) => renderS(ctx, host, async () => {
