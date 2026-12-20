@@ -21,7 +21,7 @@ export const DEPT_FUNCTIONS = {
         A('Üretim Analitiği', '/departman', '?d=prod&v=analitik'),
     ],
     order: [
-        P('Müşteri ve ilişki yönetimi (liste · profil · kişiler · şartlar · teslimat)', '/musteriler', 'Müşteri takma adları ve sevk adresi/etiket profili yapılmadı; kârlılık KMI-070 bekliyor.', 'KMI-006'),
+        P('Müşteri ve ilişki yönetimi (liste · profil · kişiler · şartlar · teslimat)', '/musteriler', 'Takma adlar ayrı ekranda; sevk adresi/etiket profili yapılmadı; kârlılık KMI-070 bekliyor.', 'KMI-006'),
         P('Teklif ve talep yönetimi (RFQ · fizibilite · teklif · revizyon · onay · siparişe dönüşüm)', '/teklifler', 'Gerçekleşen maliyetle karşılaştırma KMI-070 gerektirir.', 'KMI-007'),
         P('Sipariş Komuta Merkezi (kalan · termin riski · iş emri ihtiyacı · değişiklik · yazdırma)', '/siparis-komuta', 'Ekran çalışıyor; paketin bütün maddeleri henüz tek tek kanıtlanmadı.', 'KMI-008'),
         A('Siparişler', '/siparisler'),
@@ -54,7 +54,7 @@ export const DEPT_FUNCTIONS = {
         B('LockCell entegrasyonu', 'Cihaz protokolü ve kanıtı yok; sahte bağlantı gösterilmez.', 'KMI-027'),
     ],
     cam: [
-        P('Ürün Master / Digital DNA (kimlik · revizyon onayı · geçmiş · lojistik kartı · pasaport/QR)', '/urun-master', 'Ürün takma adları yapılmadı; AI yalnız taslak/onay akışıdır; maliyet KMI-070 gerektirir.', 'KMI-009', { rel: 'r41' }),
+        P('Ürün Master / Digital DNA (kimlik · revizyon onayı · geçmiş · lojistik kartı · pasaport/QR)', '/urun-master', 'Takma adlar ayrı ekranda; AI yalnız taslak/onay akışıdır; maliyet KMI-070 gerektirir.', 'KMI-009', { rel: 'r41' }),
         P('Ürün Çalışma Alanı (rota · operasyon · parametre standardı · süre hesabı · iş kartı belgeleri)', '/urun-calisma', 'Yürürlükteki revizyonda yapısal rota değişikliği yeni taslak revizyon ister.', 'KMI-011'),
         A('CAM / Programlama', '/muhendislik'),
         A('Routing / operasyon rotası', '/rota'),

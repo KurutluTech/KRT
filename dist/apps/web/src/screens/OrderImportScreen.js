@@ -24,6 +24,8 @@ const warnText = (w) => WARN_TR[w] ?? (/^LINE_(\d+)_PRICE_TOTAL_MISMATCH$/.exec(
 const wrapVal = (x) => { if (x && typeof x === 'object' && 'value' in x)
     return String(x.value ?? ''); return x === null || x === undefined ? '' : String(x); };
 const conf = (x) => (x && typeof x === 'object' && 'confidence' in x ? Number(x.confidence) : null);
+const REASON_TR = { EXACT_NAME: 'adı aynı', NAME_CONTAINS: 'adı benziyor', FIRST_WORD: 'ilk kelimesi aynı', EXACT_CODE: 'kodu aynı', PARTIAL_CODE: 'kodu benziyor', CODE_IN_DESCRIPTION: 'kodu açıklamada geçiyor', ALIAS: 'onaylı takma ad' };
+const reasonTr = (r) => REASON_TR[r] ?? 'benzer';
 export async function renderOrderImportScreen(container, api, state = {}) {
     const myGen = (gens.get(container) ?? 0) + 1;
     gens.set(container, myGen);
@@ -193,7 +195,7 @@ export async function renderOrderImportScreen(container, api, state = {}) {
             const price = h('input', { 'data-testid': 'oi-l-price', value: g('unit_price'), inputmode: 'decimal', placeholder: 'VERİ YOK' });
             const due = h('input', { 'data-testid': 'oi-l-due', type: 'date', value: g('due_date') });
             const lineSug = sug.lines.find((l) => String(l.line_no) === lineNo.value)?.products ?? [];
-            const prodSel = h('select', { 'data-testid': 'oi-l-product' }, E('option', { value: '' }, lineSug.length ? '— ürün seçin (öneriler) —' : '— ürün seçin —'), ...lineSug.map((p) => E('option', { value: p.id, ...(String(vl?.product_id ?? '') === p.id ? { selected: 'selected' } : {}) }, `${p.code} · ${p.name} (${p.reason}, %${p.score})`)));
+            const prodSel = h('select', { 'data-testid': 'oi-l-product' }, E('option', { value: '' }, lineSug.length ? '— ürün seçin (öneriler) —' : '— ürün seçin —'), ...lineSug.map((p) => E('option', { value: p.id, ...(String(vl?.product_id ?? '') === p.id ? { selected: 'selected' } : {}) }, `${p.code} · ${p.name} (${reasonTr(p.reason)})`)));
             const find = h('input', { 'data-testid': 'oi-l-find', placeholder: 'Ürün ara (kod/ad)' });
             find.addEventListener('keydown', (ev) => { if (ev.key !== 'Enter')
                 return; void api.productSearch(val(find)).then((ps) => { for (const p of ps)
@@ -219,7 +221,7 @@ export async function renderOrderImportScreen(container, api, state = {}) {
         (ex.lines ?? []).forEach((l, i) => addRow(l, i));
         if (!rows.length)
             addRow(null, 0);
-        const headerBlock = E('div', { class: 'kx-form' }, field('Müşteri (mevcut kayıt)', customerSel, sug.customers[0] ? `Öneri: ${sug.customers[0].name} (${sug.customers[0].reason})` : 'Öneri yok'), field('Müşteri PO no', po, conf(hdr.po_number) !== null && (conf(hdr.po_number) ?? 1) < 0.6 ? 'Düşük güven — belgeden kontrol edin' : undefined), field('Sipariş tarihi', poDate), field('Para birimi', cur_), field('Ödeme koşulu', pay), field('Teslim şekli', dterm));
+        const headerBlock = E('div', { class: 'kx-form' }, field('Müşteri (mevcut kayıt)', customerSel, sug.customers[0] ? `Öneri: ${sug.customers[0].name} (${reasonTr(sug.customers[0].reason)})` : 'Öneri yok'), field('Müşteri PO no', po, conf(hdr.po_number) !== null && (conf(hdr.po_number) ?? 1) < 0.6 ? 'Düşük güven — belgeden kontrol edin' : undefined), field('Sipariş tarihi', poDate), field('Para birimi', cur_), field('Ödeme koşulu', pay), field('Teslim şekli', dterm));
         const verify = async () => {
             const lines = [];
             for (const r of rows) {

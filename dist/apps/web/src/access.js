@@ -15,6 +15,8 @@ export const OPEN_RULES = {
     '/muhasebe': { any: ['ACCOUNTING_MUTATION'], economics: true },
     '/tedarikci-fatura': { any: ['PURCHASE_ORDER_MANAGE', 'ACCOUNTING_MUTATION'], economics: true },
     '/ana-veri-aktarim': { any: ['MASTER_DATA_IMPORT'] },
+    // r69 takma adlar: sunucu (entity_alias_can) her türü o kaydı yönetebilene açar.
+    '/takma-adlar': { any: ['CUSTOMER_MANAGE', 'BOM_RELEASE', 'PURCHASE_ORDER_MANAGE', 'TOOL_MASTER_CREATE', 'PERSONNEL_MANAGE'] },
     '/muhendislik': { any: ['BOM_RELEASE'] },
     '/cam-kokpiti': { any: ['BOM_RELEASE'] },
     '/takimhane-montaj': { any: ['TOOL_RECORD', 'TOOL_MASTER_CREATE'] },

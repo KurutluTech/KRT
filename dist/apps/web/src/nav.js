@@ -63,6 +63,7 @@ export const NAV_TREE = [
             { path: '/siparisler', label: 'Siparişler', icon: 'truck' },
             { path: '/pdf-siparis', label: 'PDF’ten Sipariş', icon: 'upload' },
             { path: '/katalog', label: 'Katalog Merkezi', icon: 'book' },
+            { path: '/takma-adlar', label: 'Takma Adlar', icon: 'link' },
         ] },
     { id: 'prod', short: 'Üretim', title: 'ÜRETİM', icon: 'cnc', items: [
             { path: '/uretim', label: 'Üretim Masası', icon: 'cnc' },
