@@ -16,7 +16,7 @@ const CSS = `
 .qd .item.red{border-left-color:#f0645a}.qd .item.amber{border-left-color:#e8b04a}.qd .item .k{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8da0bd;font-weight:700}
 .qd .item .t a{color:#e9eef7;font-weight:700;text-decoration:none;font-size:15px}.qd .item .t a:hover{text-decoration:underline}.qd .d{color:#b6c3d8;font-size:13px;overflow-wrap:anywhere}.qd .age{color:#8da0bd;font-size:12px}
 .qd .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.qd input[type=text],.qd input[type=search],.qd input[type=number],.qd select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid #26385a;background:#0b162a;color:inherit;font:inherit;font-size:14px;min-width:0}
-.qd .act input[type=text]{flex:1 1 220px}.qd button.b{min-height:44px;padding:6px 14px;border-radius:10px;border:1px solid #26385a;background:#12203a;color:#e9eef7;font:inherit;font-weight:600;cursor:pointer}
+.qd .act input[type=text]{flex:1 1 220px}.qd button.b,.qd a.b{min-height:44px;padding:6px 14px;border-radius:10px;border:1px solid #26385a;background:#12203a;color:#e9eef7;font:inherit;font-weight:600;cursor:pointer}
 .qd button.b.ok{border-color:#2f7d5e;background:#123a2c}.qd button.b.bad{border-color:#8a3a35;background:#3a1614}.qd button.b:disabled{opacity:.45;cursor:not-allowed}
 .qd .banner{padding:10px 14px;border-radius:10px;font-size:14px}.qd .banner.ok{background:#123a2c;border:1px solid #2f7d5e}.qd .banner.error{background:#3a1614;border:1px solid #8a3a35}
 .qd .card{border:1px solid #1a2a46;border-radius:12px;padding:12px 14px;background:rgba(11,22,42,.6)}.qd .card h2{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8da0bd}.qd .mu{color:#8da0bd;font-size:12.5px}
@@ -57,7 +57,8 @@ export async function renderQualityDesk(container, api, o) {
         const n = () => note.value.trim();
         switch (it.kind) {
             case 'HOLD': return [note, btn('HOLD\'u serbest bırak', 'ok', 'HOLD', () => { if (!reasonOk(n()))
-                    return refuse(`Serbest bırakma gerekçesi en az ${QD_MIN_REASON} karakter olmalı.`); void act(() => api.releaseHold(it.ref.holdId, n()), 'HOLD serbest bırakıldı (karar kaydedildi).'); }, 'qd-hold-release')];
+                    return refuse(`Serbest bırakma gerekçesi en az ${QD_MIN_REASON} karakter olmalı.`); void act(() => api.releaseHold(it.ref.holdId, n()), 'HOLD serbest bırakıldı (karar kaydedildi).'); }, 'qd-hold-release'),
+                h('a', { class: 'b', 'data-testid': 'qd-hold-label', style: 'display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box', href: `#/etiket?tip=HOLD&id=${encodeURIComponent(it.ref.holdId)}&baslik=${encodeURIComponent(`Kalite bloğu · ${it.title}`)}` }, 'Blok etiketi')];
             case 'FIRST_PIECE': return [note, btn('İlk parça uygun', 'ok', 'FIRST_PIECE', () => void act(() => api.firstPiece(it.ref.opId, true, n()), it.ref.recheck ? 'Yeniden kontrol onaylandı — operasyon mevcut durumunda devam eder (yeni CAM revizyonu için ilk parça geçti).' : 'İlk parça onaylandı — operasyon üretime geçti.'), 'qd-fp-approve'),
                 btn('Uygun değil', 'bad', 'FIRST_PIECE', () => { if (!reasonOk(n()))
                     return refuse(`Red gerekçesi en az ${QD_MIN_REASON} karakter olmalı.`); void act(() => api.firstPiece(it.ref.opId, false, n()), it.ref.recheck ? 'Yeniden kontrol reddedildi — işaret kalır, operasyon kalite kararını bekler.' : 'İlk parça reddedildi.'); }, 'qd-fp-reject')];

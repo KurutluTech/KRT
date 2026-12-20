@@ -102,7 +102,7 @@ export async function renderStockCountScreen(container, api, opts = {}) {
     }
     function placesCard() {
         const code = inp('sc-place-code', { maxlength: '20', placeholder: 'ör. A-01' }), name = inp('sc-place-name', { maxlength: '80', placeholder: 'ör. giriş, sol raf' });
-        const labels = (codes) => { sheet.replaceChildren(...codes.map((b) => renderLabel({ qrPayload: depoPayload(b), labelCode: `DEPO-${b}`, fields: [['Stok deposu', `Raf ${b}`]], printNo: 1 }, 'A4_SHEET'))); window.print(); };
+        const labels = (codes) => { sheet.replaceChildren(...codes.map((b) => renderLabel({ qrPayload: depoPayload(b), labelCode: `DEPO-${b}`, logo: false, fields: [['Stok deposu', `Raf ${b}`]], printNo: 1 }, 'A4_SHEET'))); window.print(); };
         const active = d.places.filter((p) => p.active);
         return fold(`Raflar (${active.length})`, [h('div', { class: 'stack' }, d.canWrite ? h('div', { class: 'row' }, f('Raf kodu', code), f('Açıklama (isteğe bağlı)', name), btn('sc-place-add', 'primary', 'Raf ekle', () => {
                 const b = normBin(code.value);

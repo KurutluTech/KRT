@@ -7,6 +7,7 @@ import { binFromScan, binHref, stationHref, ticketFromScan, ticketHref, rfqFromS
 import { taskIdFromQr } from '../../../../packages/domain/src/taskWorkspace.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { canOpenPassport, passportHref } from '../passport/registry.js';
+import { LABEL_FILE_CSS, recentScans, scanWarnings } from '../labelFile.js';
 /** scan type → passport kind. PO has no passport (KMI-081 owns that); TASK labels open the task itself. */
 const SCAN_TO_KIND = { WO: 'WORK_ORDER', LOT: 'STOCK_LOT', TOOL: 'TOOL', MACHINE: 'MACHINE', SHIP: 'SHIPMENT' };
 const LABEL = {
@@ -18,6 +19,7 @@ const LABEL = {
     SHIP: 'Sevkiyat',
     PO: 'Satınalma siparişi',
     ASSET: 'Varlık',
+    HOLD: 'Kalite bloğu',
 };
 let lastOpRaw = '';
 let lastOpAt = 0;
@@ -76,7 +78,13 @@ export function renderScanScreen(container, api, last, opts = {}) {
                 location.hash = stationHref(result.scanRef);
                 return;
             }
-            renderScanScreen(container, api, { result }, { access: opts.access });
+            // r67: etiket iptal mi, kalite bloğu açık mı. Okunamazsa bu da söylenir; "sorun yok" sanılmasın.
+            let state = null, stateError = null;
+            if (result.resolution === 'RESOLVED' && result.resolvedId && api.state && result.scanType !== 'OP') {
+                try { state = await api.state(result.scanType, result.resolvedId); }
+                catch (e) { stateError = sharedErrorText(e); }
+            }
+            renderScanScreen(container, api, { result, state, stateError }, { access: opts.access });
         }
         catch (err) {
             renderScanScreen(container, api, { error: sharedErrorText(err) }, { access: opts.access });
@@ -128,15 +136,16 @@ export function renderScanScreen(container, api, last, opts = {}) {
     else if (last?.result) {
         const r = last.result;
         const text = r.resolution === 'RESOLVED'
-            ? `${LABEL[r.scanType ?? ''] ?? r.scanType} bulundu: ${r.scanRef}`
+            ? r.scanType === 'HOLD' ? 'Kalite bloğu etiketi' : `${LABEL[r.scanType ?? ''] ?? r.scanType} bulundu: ${r.scanRef}`
             : r.resolution === 'NOT_FOUND'
                 ? `${LABEL[r.scanType ?? ''] ?? r.scanType} bulunamadı: ${r.scanRef} (okutma kaydedildi)`
                 : `Eski/serbest kod kaydedildi: ${r.raw}`;
         const kind = r.resolution === 'RESOLVED' ? SCAN_TO_KIND[r.scanType ?? ''] : undefined;
-        const open = r.resolution === 'RESOLVED' && r.scanType === 'ASSET' && r.resolvedId ? `#/varlik?id=${r.resolvedId}` : kind && r.resolvedId && opts.access && canOpenPassport(kind, opts.access) ? passportHref(kind, r.resolvedId) : null;
-        resultNode = h('div', {}, h('div', { 'data-testid': 'scan-result', 'data-resolution': r.resolution }, text), open ? h('a', { href: open, 'data-testid': 'scan-open-passport', style: 'display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:0 14px;border:1px solid #1d4ed8;border-radius:10px;color:#1d4ed8;font-weight:700;text-decoration:none' }, 'Pasaportu aç →') : null);
+        const holdWo = last.state?.hold?.workOrderId;
+        const open = holdWo ? (opts.access && canOpenPassport('WORK_ORDER', opts.access) ? passportHref('WORK_ORDER', holdWo) : null) : r.resolution === 'RESOLVED' && r.scanType === 'ASSET' && r.resolvedId ? `#/varlik?id=${r.resolvedId}` : kind && r.resolvedId && opts.access && canOpenPassport(kind, opts.access) ? passportHref(kind, r.resolvedId) : null;
+        resultNode = h('div', {}, h('div', { 'data-testid': 'scan-result', 'data-resolution': r.resolution }, text), ...scanWarnings(last.state).map((w) => h('div', { role: 'alert', 'data-testid': 'scan-warning', 'data-tone': w.tone, style: `margin:8px 0;padding:10px 12px;border-radius:10px;font-weight:700;color:#111;background:${w.tone === 'bad' ? '#fca5a5' : '#fcd34d'}` }, w.text)), last.stateError ? h('div', { role: 'alert', 'data-testid': 'scan-state-error' }, `Etiketin geçerli olup olmadığı okunamadı: ${last.stateError}`) : null, open ? h('a', { href: open, 'data-testid': 'scan-open-passport', style: 'display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:0 14px;border:1px solid #1d4ed8;border-radius:10px;color:#1d4ed8;font-weight:700;text-decoration:none' }, holdWo ? 'İş emrini aç →' : 'Pasaportu aç →') : null);
     }
-    const screen = h('div', { class: 'scan-screen' }, h('h1', { 'data-testid': 'scan-heading' }, 'KMI SCAN — QR / Barkod'), input, h('button', { type: 'button', 'data-testid': 'scan-manual-btn', onClick: () => submit('MANUAL') }, 'Kaydet'), h('div', { 'data-testid': 'scan-camera-status' }, cameraSupported ? 'Kamera ile okuma bu cihazda kullanılabilir.' : 'Bu tarayıcıda uygulama içi kamera okuması yok: telefonun kendi Kamera uygulamasıyla tezgâh etiketini okutun (sayfa kendiliğinden açılır) ya da kodu yazın.'), cameraSupported ? h('button', { type: 'button', 'data-testid': 'scan-camera-btn', onClick: () => void readCamera() }, '📷 Kamerayla oku') : null, camHost, resultNode);
+    const screen = h('div', { class: 'scan-screen' }, h('h1', { 'data-testid': 'scan-heading' }, 'KMI SCAN — QR / Barkod'), input, h('button', { type: 'button', 'data-testid': 'scan-manual-btn', onClick: () => submit('MANUAL') }, 'Kaydet'), h('div', { 'data-testid': 'scan-camera-status' }, cameraSupported ? 'Kamera ile okuma bu cihazda kullanılabilir.' : 'Bu tarayıcıda uygulama içi kamera okuması yok: telefonun kendi Kamera uygulamasıyla tezgâh etiketini okutun (sayfa kendiliğinden açılır) ya da kodu yazın.'), cameraSupported ? h('button', { type: 'button', 'data-testid': 'scan-camera-btn', onClick: () => void readCamera() }, '📷 Kamerayla oku') : null, camHost, resultNode, api.recent ? h('style', {}, LABEL_FILE_CSS) : null, api.recent ? recentScans(api) : null);
     mount(container, screen);
     // 005.08: `#/tara?kod=…` (from the search screen) fills the input and resolves ONCE through the same record path as a typed scan.
     if (opts.code && !last) {
