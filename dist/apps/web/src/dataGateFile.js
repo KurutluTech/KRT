@@ -1,0 +1,51 @@
+// KMI r71 · Veri Kapısı dosya okuma ve sütun eşleme. Dosya tarayıcıda açılır; sunucuya yalnız eşlenen sütunlar gider.
+import { openXlsx, sha256Hex } from './xlsxReader.js';
+import { fold } from './screens/AliasesScreen.js';
+export const MAX_ROWS = 2000, MAX_BYTES = 20_000_000;
+/** [alan, görünen ad, zorunlu mu, dosyada geçen başlıklar] */
+export const FIELDS = {
+    CUSTOMER: [['code', 'Müşteri kodu', true, ['musterikodu', 'musterino', 'carikod', 'carikodu', 'kod', 'kodu', 'customercode', 'code']], ['name', 'Müşteri adı', true, ['musteriadi', 'musteri', 'cariadi', 'cariunvan', 'unvan', 'unvani', 'firma', 'firmaadi', 'ad', 'adi', 'customer', 'customername', 'name']], ['country', 'Ülke', false, ['ulke', 'ulkekodu', 'country']]],
+    SUPPLIER: [['name', 'Tedarikçi adı', true, ['tedarikciadi', 'tedarikci', 'cariadi', 'cariunvan', 'unvan', 'unvani', 'firma', 'firmaadi', 'ad', 'adi', 'supplier', 'suppliername', 'name']], ['contact_info', 'İletişim', false, ['iletisim', 'iletisimbilgisi', 'telefon', 'tel', 'eposta', 'email', 'contact']]],
+};
+const cell = (v) => (v === null || v === undefined ? '' : String(v));
+/** Ayraç ilk dolu satırdan bulunur; tırnak içindeki ayraç ve satır sonu korunur. Satır numarası dosyadaki kayıt sırasıdır. */
+export function parseCsv(text) {
+    const t = text.replace(/^\uFEFF/, ''), first = t.split(/\r?\n/).find((x) => x.trim()) ?? '', n = (c) => first.split(c).length, sep = [';', '\t', ','].reduce((a, c) => (n(c) > n(a) ? c : a), ';');
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+        const c = t[i];
+        if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+        else if (c === '"' && cur === '') q = true;
+        else if (c === sep) { row.push(cur); cur = ''; }
+        else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+        else cur += c;
+    }
+    if (q) throw new Error('GATE_CSV_BROKEN');
+    if (cur !== '' || row.length) { row.push(cur.replace(/\r$/, '')); rows.push(row); }
+    return rows;
+}
+export async function readGateFile(file) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(file.name)?.[1] ?? '').toLowerCase();
+    if (!['xlsx', 'csv'].includes(ext)) throw new Error('GATE_FILE_TYPE');
+    if (file.size > MAX_BYTES) throw new Error('GATE_FILE_TOO_BIG');
+    const buf = await file.arrayBuffer(), sha256 = await sha256Hex(buf);
+    if (ext === 'xlsx') { const x = await openXlsx(buf); if (!x.sheetNames.length) throw new Error('GATE_NO_ROWS'); return { fileName: file.name, sha256, sheetNames: x.sheetNames, sheet: (n) => x.readSheet(n) }; }
+    let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('windows-1254').decode(buf); }
+    const rows = parseCsv(text); return { fileName: file.name, sha256, sheetNames: ['CSV'], sheet: async () => rows };
+}
+export function guessMapping(kind, header) {
+    const used = new Set(), map = {}, cols = Array.from(header, (c) => fold(c));
+    for (const [key, , , names] of FIELDS[kind]) { const at = names.map((n) => cols.findIndex((c, i) => !used.has(i) && c === n)).find((i) => i >= 0); if (at !== undefined) { map[key] = at; used.add(at); } }
+    return map;
+}
+/** Başlık satırı: ilk 20 satırda en çok tanınan başlığı taşıyan; hiçbiri tanınmazsa ilk dolu satır. */
+export function guessHeader(kind, rows) {
+    const all = FIELDS[kind].flatMap((f) => f[3]); let best = -1, score = 0;
+    rows.slice(0, 20).forEach((r, i) => { const n = Array.from(r).filter((c) => all.includes(fold(c))).length; if (n > score) { score = n; best = i; } });
+    return best >= 0 ? best : Math.max(0, rows.findIndex((r) => Array.from(r).some((c) => cell(c).trim())));
+}
+export function buildRows(kind, rows, header, map) {
+    const keys = FIELDS[kind].map((f) => f[0]).filter((k) => Number.isInteger(map[k])), out = [];
+    for (let i = header + 1; i < rows.length; i++) { const raw = {}; for (const k of keys) { const v = cell(rows[i]?.[map[k]]); if (v !== '') raw[k] = v; } if (Object.values(raw).some((v) => v.trim())) out.push({ row_no: i + 1, raw }); }
+    return out;
+}

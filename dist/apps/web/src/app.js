@@ -109,6 +109,8 @@ import { renderIntelligenceScreen } from './screens/IntelligenceScreen.js';
 import { createDevicesApi } from './devicesApi.js';
 import { createAliasesApi } from './aliasesApi.js';
 import { renderAliasesScreen } from './screens/AliasesScreen.js';
+import { createDataGateApi } from './dataGateApi.js';
+import { renderDataGateScreen } from './screens/DataGateScreen.js';
 import { renderDevicesScreen } from './screens/DevicesScreen.js';
 import { renderReceivablesScreen } from './screens/ReceivablesScreen.js';
 import { createPassportApi } from './passportApi.js';
@@ -478,6 +480,7 @@ export const ROUTES = [
         } },
     { path: '/oee', label: 'OEE / KPI', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderOeeScreen(el, createOeeApi(c, s), { from: addDays(istanbulToday(), -6), to: istanbulToday(), group: 'MACHINE' }) },
     { path: '/raporlar', label: 'Raporlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderReportsScreen(el, createReportsApi(c, s), {}, kqApi(c, s)) },
+    { path: '/veri-kapisi', label: 'Veri Kapısı', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderDataGateScreen(el, createDataGateApi(c, s)) },
     { path: '/takma-adlar', label: 'Takma Adlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderAliasesScreen(el, createAliasesApi(c, s)) },
     { path: '/cihazlar', label: 'Entegrasyon Merkezi', group: 'Diğer', inMenu: true, render: (el, c, s) => renderDevicesScreen(el, createDevicesApi(c, s)) },
     { path: '/zeka', label: 'KMI Zekâ — sor, sıradaki adımlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderIntelligenceScreen(el, createIntelligenceApi(c, s), { today: istanbulToday() }) },
