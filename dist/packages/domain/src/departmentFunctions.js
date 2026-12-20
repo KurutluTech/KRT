@@ -81,7 +81,7 @@ export const DEPT_FUNCTIONS = {
         A('Stok ve lotlar', '/depo'),
         P('Canonical stok hareketleri', '/depo', 'Hareket kaydı var; tam defter ve ayrıştırılmış görünüm planlı.', 'KMI-057'),
         P('Lokasyon, LOT ve sayım', '/stok-sayim', 'Raf, lot no, kullanım sırası ve ikinci kişi onaylı sayım var; bir lotu birden çok rafa bölme ve sayım takvimi yok.', 'KMI-058'),
-        L('Üretime çıkış ve WIP', 'Planlı; ara stok izleme yok.', 'KMI-059'),
+        P('Üretime çıkış ve WIP', '/uretime-cikis', 'Malzeme ayırma, çıkış, iade, harcama ve operasyon arası ara stok var; ara stokun parasal değeri yok.', 'KMI-059'),
         A('Bitmiş ürün deposu', '/mamul-depo', { pkg: 'KMI-060', rel: 'r38' }),
         P('Depo özeti', '/departman', 'Durum dağılımı ve istisnalar bu departmanın ana ekranında; stok riski hesabı yok.', 'KMI-056', { href: '?d=wh' }),
     ],
