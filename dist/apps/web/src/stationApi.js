@@ -43,9 +43,12 @@ export function jobApi(client, session) {
         jobClose: (id, version, status, note) => rpc('machine_job_close', { p_id: id, p_version: version, p_status: status, p_note: note }),
     };
 }
-/** Bakım iş emri kartı (r54). Atama yetkisini sunucu denetler (PUANTAJ_MANAGE). */
+/** Bakım iş emri kartı (r54). Atama ve dış iş yetkisini sunucu denetler (r66: MAINTENANCE_MANAGE ya da PUANTAJ_MANAGE). */
 export function ticketApi(client, session) {
     return {
+        outside: (ticketId) => client.rpc('maintenance_outside_list', { p_ticket: ticketId }, session),
+        outsideSave: (id, version, p, request) => client.rpc('maintenance_outside_save', { p_id: id, p_version: version, p, p_request: request }, session),
+        outsideClose: (id, version, status, result) => client.rpc('maintenance_outside_close', { p_id: id, p_version: version, p_status: status, p_result: result }, session),
         ticketSheet: (ticketId) => client.rpc('maintenance_ticket_sheet', { p_ticket: ticketId }, session),
         assignTicket: (ticketId, personnelId) => client.rpc('hr_maint_ticket_assign', { p_ticket: ticketId, p_personnel: personnelId, p_reason: 'Bakım ekranından atama' }, session),
     };

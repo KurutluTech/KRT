@@ -8,6 +8,7 @@ import { minutesTr } from './faultMemory.js';
 import { passportHref } from './passport/registry.js';
 import { renderLabel } from './screens/LabelScreen.js';
 import { SHEET_PRINT } from './screens/MachineLabelsScreen.js';
+import { createOutsideWork } from './outsideWork.js';
 /** Etiket: QR = yalnız KMI:TICKET:<id>; yazılar tezgâh, kayıt no, tür ve tarih. Arıza metni ve kişi adı etikete yazılmaz. */
 export const ticketLabel = (s) => ({ qrPayload: ticketPayload(s.id), labelCode: `BAKIM ${s.no}`, fields: [['Tezgâh', s.machineCode ?? '—'], ['Tür', KIND_TR[s.kind] ?? s.kind], ['Açılış', formatStamp(s.createdAt)]], printNo: 1, barcode: false, qrMm: 46 });
 /** Üretime etkisi: [özet, satırlar]. Çevrim süresi girilmemişse sayı yazılmaz, eksik olduğu söylenir. */
@@ -20,6 +21,7 @@ export function impactLines(i) {
 export function createTicketSheet({ api, ticketId, onAssigned }) {
     const body = h('div', { 'data-testid': 'ts-body' }, 'Okunuyor…'), sheet = h('div', { class: 'ml-sheet', 'data-testid': 'ml-sheet' });
     const el = h('div', { 'data-testid': 'ts', style: 'display:grid;grid-template-columns:minmax(0,1fr);gap:8px' }, h('style', {}, SHEET_PRINT), body, sheet);
+    let outside = null; // r66: kart okununca bir kez eklenir; atama sonrası yeniden çizilmez, yazılan form kaybolmaz
     const btn = (testid, cls, label, onClick) => h('button', { type: 'button', class: cls, 'data-testid': testid, onClick }, label);
     let msg = null;
     async function load() {
@@ -30,6 +32,10 @@ export function createTicketSheet({ api, ticketId, onAssigned }) {
         catch (e) {
             body.replaceChildren(h('div', { class: 'banner error', 'data-testid': 'ts-error' }, errorText(e)));
             return;
+        }
+        if (api.outside && !outside) {
+            outside = createOutsideWork({ api, ticketId }).el;
+            el.append(h('div', { 'data-testid': 'ts-outside' }, h('b', {}, 'Dış servis ve onarım'), outside));
         }
         const [head, rows, hidden] = impactLines(s.impact);
         const staff = (s.staff ?? []).filter((p) => p.hasAccount), noAcc = (s.staff ?? []).length - staff.length;
@@ -56,7 +62,7 @@ export function createTicketSheet({ api, ticketId, onAssigned }) {
         body.replaceChildren(h('div', { style: 'display:grid;grid-template-columns:minmax(0,1fr);gap:8px' }, note,
             h('div', {}, h('b', {}, 'Teknisyen: '), h('span', { 'data-testid': 'ts-assignee' }, s.assignee ? `${s.assignee.name ?? 'Adı bulunamadı'} · ${formatStamp(s.assignee.at)}` : 'atanmadı')),
             s.canAssign && staff.length ? h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, who, go) : null,
-            s.canAssign && !staff.length ? h('div', { class: 'mut', 'data-testid': 'ts-nostaff' }, noAcc ? 'Bakım kadrosundaki kişilerin KMI hesabı bağlı değil; atama için hesap gerekir.' : 'Bakım kadrosu tanımlı değil. İK Yönetimi → Bakım kadrosu bölümünden eklenir.') : null,
+            s.canAssign && !staff.length ? h('div', { class: 'mut', 'data-testid': 'ts-nostaff' }, noAcc ? 'Bakım kadrosundaki kişilerin KMI hesabı bağlı değil; atama için hesap gerekir.' : 'Bakım kadrosu tanımlı değil. Atama için bakım rolünde hesabı olan ya da bakım kadrosunda bir kişi gerekir.') : null,
             h('div', { 'data-testid': 'ts-impact' }, h('b', {}, 'Üretime etkisi: '), head),
             ...rows.map((r) => h('div', { 'data-testid': 'ts-wo', style: 'padding-left:10px;border-left:2px solid #334155' }, h('a', { href: passportHref('WORK_ORDER', r.id), style: 'color:#67e8f9' }, r.text), h('span', { class: 'mut' }, ` · ${r.lost}`))),
             hidden > 0 ? h('div', { class: 'mut' }, `${hidden} iş emrini görme yetkiniz yok.`) : null,

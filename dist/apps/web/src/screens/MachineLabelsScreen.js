@@ -30,7 +30,7 @@ export async function renderMachineLabelsScreen(container, { listMachines, issue
                 if (!ids.has(m.id))
                     ids.set(m.id, `ui-mlbl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
                 try {
-                    sheet.append(renderLabel(await issue(m.id, reason.value.trim() || null, ids.get(m.id)), 'A4_SHEET'));
+                    sheet.append(renderLabel({ ...await issue(m.id, reason.value.trim() || null, ids.get(m.id)), ecc: 'H', qrMm: 46 }, 'A4_SHEET')); // tezgâh başında kirlenir: en yüksek hata düzeltme, büyük QR
                     n++;
                 }
                 catch (e) {

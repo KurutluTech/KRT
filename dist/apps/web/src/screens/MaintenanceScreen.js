@@ -18,6 +18,7 @@ import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
 import { createCalibrationPanel, createTicketSheet } from '../ticketSheet.js';
 import { createJobList } from '../machineJobs.js';
+import { createOutsideWork, outsideSummary } from '../outsideWork.js';
 import { createGroupFaultPanel } from '../groupFaults.js';
 import { createMaintenanceTabs, MACHINE_TABLE_CSS, machineOrder, elapsedText } from '../maintenanceCockpit.js';
 function errorText(err) {
@@ -169,7 +170,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         return d;
     }
     function sheetFold(t) {
-        const d = h('details', { 'data-testid': 'ticket-sheet', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Teknisyen, üretime etki, iş emri etiketi'));
+        const d = h('details', { 'data-testid': 'ticket-sheet', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Teknisyen, dış servis ve onarım, üretime etki, etiket'));
         d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
             d.append(createTicketSheet({ api: deps.sheets, ticketId: t.id }).el); });
         return d;
@@ -287,8 +288,16 @@ export async function renderMaintenanceScreen(container, deps, banner) {
     const machinesPanel = h('div', { class: 'panel mt-p', 'data-testid': 'machines-table' },
         h('div', { class: 'mt', 'data-testid': 'machines-tbody' }, machines.length === 0 ? h('div', { class: 'empty' }, 'Kayıtlı makine yok.') : null, ...machineOrder(machines).map(machineRow)));
     paintTickets();
+    /** Yapılacak işlerin üstünde tek satır: dışarıda iş varsa sayısı, yoksa yalnız bağlantı. Okunamazsa sayı yazılmaz. */
+    const outsideLink = () => {
+        if (!deps.sheets?.outside) return null;
+        const a = h('a', { href: '#/bakim?b=disarida', 'data-testid': 'outside-link', class: 'mt-l', style: 'min-height:44px' }, 'Dış servis ve onarımdaki parçalar →');
+        void Promise.resolve().then(() => deps.sheets.outside(null)).then((d) => { const t = outsideSummary(d); if (t) a.textContent = `${t} →`; }, () => { });
+        return a;
+    };
     const tabs = loadError ? null : createMaintenanceTabs({ deps, machines, tickets, onTab: (k) => { if (k === 'kayitlar') showAllTickets(); }, panels: {
-            makineler: () => machinesPanel, ariza: () => faultPanel(), isler: deps.jobs ? (api, spares, jobs) => h('div', { class: 'panel' }, createJobList({ api: jobs, onData: paintBadges }).el) : null, kayitlar: () => ticketsPanel,
+            makineler: () => machinesPanel, ariza: () => faultPanel(), isler: deps.jobs ? (api, spares, jobs) => h('div', { class: 'panel' }, outsideLink(), createJobList({ api: jobs, onData: paintBadges }).el) : null,
+            disarida: deps.sheets?.outside ? () => h('div', { class: 'panel', 'data-testid': 'outside-panel' }, h('h2', {}, 'Dış servis ve onarımdaki parçalar'), createOutsideWork({ api: deps.sheets, machines: [...machines].sort((a, b) => a.code.localeCompare(b.code, 'tr', { numeric: true })) }).el) : null, kayitlar: () => ticketsPanel,
             gruptan: deps.group ? (api, spares, jobs, group) => createGroupFaultPanel({ api: group, onOpened: (text) => void renderMaintenanceScreen(container, deps, { kind: 'info', text }) }) : null,
             plan: deps.api.calendar ? (api) => h('div', {}, createMaintenancePlanPanel({ api, machines }), deps.assets ? createCalibrationPanel({ api: deps.assets }) : null) : null,
             bor: deps.api.coolantStatus ? (api) => createCoolantOverview({ api }) : null,

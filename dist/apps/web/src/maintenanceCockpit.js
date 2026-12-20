@@ -5,7 +5,7 @@ import { coolantNotes } from './routineCare.js';
 import { jobFacts } from './machineJobs.js';
 import { groupFacts } from './groupFaults.js';
 export const TAB_KEYS = ['makineler', 'gruptan', 'isler', 'kayitlar', 'plan', 'bor', 'depo', 'rapor'];
-const EXTRA = ['ariza']; // kutusu olmayan bölüm: menüden ve üstteki düğmeden açılır
+const EXTRA = ['ariza', 'disarida']; // kutusu olmayan bölüm: menüden ve üstteki düğmeden açılır
 const TITLE = { makineler: 'Tezgâhlar', gruptan: 'Gruptan gelen', isler: 'Yapılacak işler', kayitlar: 'Bakım kayıtları', plan: 'Planlı bakım', bor: 'Bor yağı', depo: 'Bakım deposu', rapor: 'Raporlar' };
 const RANK = { DOWN: 0, MAINTENANCE: 1, HOLD: 2 };
 /** Sorunlu tezgâh üstte; kalanlar koda göre. */
