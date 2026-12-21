@@ -5,6 +5,7 @@ import { ymNow } from './util.js';
 import { pilotText } from '../../pilotMark.js';
 import { renderCameraAccessPanel } from '../../camera/cameraAccessPanel.js';
 import { createCameraApiFromRpc } from '../../camera/cameraApi.js';
+import { renderPersonnelAccessTab } from '../personnelAccessTab.js';
 export const PERSON_COLS = 'id,name,roles,department,active,shift_code,auth_user_id,created_at,updated_at';   // m0191: employee_no/skills tablodan okunmaz
 /** Özel alanlar (sicil, yetkinlik dizisi) yalnız yetkili RPC ile gelir; reddedilirse alanlar boş kalır (ekran bozulmaz). */
 export async function mergePrivate(io, p) {
@@ -64,6 +65,9 @@ export function personnelTopics(ctx, p) {
                     table('Çoklu makine yetkisi', ['En çok eşzamanlı makine', 'Veriliş', 'Durum', 'Gerekçe'], (multi ?? []).map((m) => [m.maxConcurrentMachines, dt(m.grantedAt), m.revokedAt ? pill('İptal', 'bad') : pill('Geçerli', 'ok'), orNA(m.reason)]), 'Çoklu makine yetkisi yok (varsayılan: tek makine)'),
                     ...(grants ? [table('Modül yetkileri', ['Modül', 'Eylem', 'Kapsam', 'Veriliş', 'Durum'], grants.map((g) => [g.module, g.verb, orNA(g.recordScope), dt(g.grantedAt), g.revokedAt ? pill('İptal', 'bad') : pill('Geçerli', 'ok')]), 'Modül yetkisi kaydı yok')] : [])];
             }) },
+        // ---- r73: yetki, erişim ve giriş — YALNIZ OWNER (sunucu da owner kapısıyla okur). Eski Yönetim › Personel erişimi ekranı aynen çalışır.
+        { ...T('erisim-giris', 'Yetki, erişim ve giriş', 'shield', 'Yetki', { visible: !!ctx.access.owner && !!ctx.accessTab, summary: 'Giriş (PIN / e-posta), roller, izin ve yasaklar · yalnız owner' }),
+            render: (host) => renderPersonnelAccessTab(host, { api: ctx.accessTab, personnelId: p.id, access: ctx.access, hrefFor: (t) => ctx.topicHref(t) }) },
         // ---- Kamera erişimi (r26): yönetici bir kişiye tek/birkaç kamera, kategori ya da tüm kameraları buradan verir; karar sunucudadır
         { ...T('kamera-erisimi', 'Kamera erişimi', 'shield', 'Yetki', { visible: priv, summary: 'Kamera izleme, PTZ, kroki ve kamera yetkileri' }),
             render: (host) => { void renderCameraAccessPanel(host, { api: createCameraApiFromRpc((fn, args) => ctx.rpc(fn, args), () => ctx.token?.() ?? ''), personnelId: p.id, personnelName: p.name }); } },

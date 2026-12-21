@@ -14,6 +14,8 @@ import { errorText } from '../errorText.js';
 import { STORE_KINDS, makeIo, isDenied, dt, day, nf, WO_TR, MACHINE_TR, MACHINE_TONE, TASK_TR, floorTasks, canManageTasks, pilotIdSet } from '../passport/topics/common.js';
 import { pilotText } from '../pilotMark.js';
 import { personnelTopics, PERSON_COLS, canSeePrivate, mergePrivate } from '../passport/topics/personnel.js';
+import { createPersonnelAccessTabApi } from '../personnelAccessTabApi.js';
+import { accessKeyline } from '../passport/personnelAccessTab.js';
 import { machineTopics, MACHINE_COLS } from '../passport/topics/machine.js';
 import { productTopics } from '../passport/topics/product.js';
 import { workOrderTopics, loadWoPassport } from '../passport/topics/workOrder.js';
@@ -123,6 +125,15 @@ export async function renderPassportHubScreen(container, deps, state) {
                     alerts.push(`Pasif kişide ${custody.holding.length} zimmetli varlık var — zimmet kapatılmalı`);
                 if (!p.active)
                     alerts.push('Kişi pasif: sisteme giriş ve atama kapalı olmalı');
+                // r73: owner'a giriş ve yetki özeti künyede; okunamazsa (migration öncesi / yetki) künye eskisi gibi kalır.
+                if (deps.access?.owner) {
+                    ctx.accessTab = createPersonnelAccessTabApi(deps.client, deps.session);
+                    const brief = await ctx.accessTab.brief(id).catch(() => null);
+                    if (brief)
+                        head.keyline = accessKeyline(brief, topicHref('erisim-giris'));
+                    else
+                        ctx.accessTab = null;
+                }
                 topics = personnelTopics(ctx, p);
                 void canSeePrivate;
                 break;
@@ -256,7 +267,7 @@ export async function renderPassportHubScreen(container, deps, state) {
     const extra = head;
     const input = {
         kind, kindTr: def.tr, title: head.title, code: head.code ?? null, subtitle: head.subtitle ?? null, subtitleUnknown: extra.subtitleUnknown ?? 'Girilmemiş', initials: head.initials, shape: head.shape, accent,
-        emblem: useSlot ? photoHost.el : emblem, badges: head.badges, headPoints: [...head.headPoints, ...(extra.lastEvent ? [pt('Son hareket', extra.lastEvent)] : [])].slice(0, 5), alerts,
+        emblem: useSlot ? photoHost.el : emblem, badges: head.badges, headPoints: [...head.headPoints, ...(extra.lastEvent ? [pt('Son hareket', extra.lastEvent)] : [])].slice(0, 5), alerts, keyline: head.keyline ?? null, keylineLabel: 'Giriş ve yetki özeti (yalnız owner)',
         listHref: fromCatalog ?? listHref, listLabel: fromCatalog ? 'Katalog Merkezi' : def.plural, topics, active: state.topic ?? null, hrefFor: (tid) => kartHref(kind, id, tid), banner: state.banner ?? null,
         notes: [...(extra.machineNote ? [extra.machineNote] : []), `Kaynak: ${def.tr} kaydı ve bağlı kanonik tablolar · güncelleme ${dt(nowIso())}. Eksik veri sıfır sayılmaz; ${UNKNOWN} olarak gösterilir.`],
     };
