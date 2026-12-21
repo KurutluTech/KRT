@@ -1,11 +1,13 @@
 // r40 KMI-061/062/063 — Koli / palet (paketleme istasyonu) saf mantığı. Kararlar sunucudadır
 // (ship_packaging_gap, ship_package_* RPC); burada yalnız metin, özet ve etiket satırları üretilir.
+import { addressLines } from './shipTo.js';
 export const KIND_TR = { KOLI: 'Koli', PALET: 'Palet' };
 const GAP_TR = {
     NO_PACKAGES: () => 'Henüz koli/palet açılmadı.',
     EMPTY_PACKAGE: (c) => `Boş paket: ${c} — içine parça koyun ya da silin.`,
     LOT_NOT_FULLY_PACKED: (c) => `Lot ${c} adedinin tamamı kolilere konmadı.`,
     LABEL_NOT_PRINTED: (c) => `Etiketi basılmadı: ${c}.`,
+    LABEL_OUTDATED: (c) => `Etiketi eski: ${c}. Sevk adresi ya da müşteri etiket bilgisi değişti; etiketi yeniden basıp okutun.`,
     PACKAGE_NOT_SCANNED: (c) => `Okutulmadı: ${c} (içerik değiştiyse yeniden okutun).`,
 };
 /** Sunucu açık kodu → Türkçe. null = paketleme tam. Bilinmeyen kod gizlenmez. */
@@ -61,12 +63,15 @@ export function packageActions(p, { canManage, locked }) {
 }
 /** Kurumsal etiket satırları (062.07/062.08). Fiyat/ticari veri yok (062.12). */
 export function labelRows(d) {
+    const en = d.language === 'TR_EN', L = (tr, e) => (en ? `${tr} / ${e}` : tr); // r72: müşteri isterse iki dilli başlık
+    const to = addressLines(d.shipTo);
     const lots = (d.lots ?? []).map((l) => `${l.lot} (${l.qty})`).join(', ');
     return [
-        ['Müşteri', d.customer], ['Sipariş', d.customerPo], ['Parça', [d.productCode, d.productName].filter(Boolean).join(' — ')],
-        ['Revizyon', d.revision], ['Lot', lots], ['Miktar', `${d.qty} ${d.unit ?? 'adet'}`],
-        [KIND_TR[d.kind] ?? d.kind, `${d.seqNo} / ${d.seqOf}${d.kind === 'PALET' ? ` · ${d.childCount} koli` : ''}`],
-        ['Brüt', d.grossKg != null ? `${d.grossKg} kg` : '—'], ['Ölçü', d.dimsCm ? `${d.dimsCm} cm` : '—'], ['İrsaliye', d.deliveryNoteNo ?? '—'],
+        [L('Müşteri', 'Customer'), d.customer], ...(to.length ? [[L('Sevk adresi', 'Ship to'), to.join(', ')]] : []), ...(d.shipTo?.unloadingPoint ? [[L('Boşaltma', 'Unloading'), d.shipTo.unloadingPoint]] : []), ...(d.supplierNo ? [[L('Tedarikçi no', 'Supplier no'), d.supplierNo]] : []),
+        [L('Sipariş', 'PO'), d.customerPo], [L('Parça', 'Part'), [d.productCode, d.productName].filter(Boolean).join(' — ')],
+        [L('Revizyon', 'Rev.'), d.revision], ['Lot', lots], [L('Miktar', 'Qty'), `${d.qty} ${d.unit ?? 'adet'}${en ? ' / pcs' : ''}`],
+        [L(KIND_TR[d.kind] ?? d.kind, d.kind === 'PALET' ? 'Pallet' : 'Box'), `${d.seqNo} / ${d.seqOf}${d.kind === 'PALET' ? ` · ${d.childCount} koli` : ''}`],
+        [L('Brüt', 'Gross'), d.grossKg != null ? `${d.grossKg} kg` : '—'], [L('Ölçü', 'Size'), d.dimsCm ? `${d.dimsCm} cm` : '—'], [L('İrsaliye', 'Delivery note'), d.deliveryNoteNo ?? '—'],
         // r41 lojistik kartı: yalnız girilmişse basılır
         ...(d.nameEn ? [['Description', d.nameEn]] : []), ...(d.originCountry ? [['Menşe / Origin', d.originCountry]] : []), ...(d.netTotalKg != null ? [['Net', `${Number(d.netTotalKg)} kg`]] : []),
     ];

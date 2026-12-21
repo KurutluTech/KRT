@@ -8,28 +8,33 @@ import { encodeCode128B, code128ToSvg } from '../../../../packages/ui/src/code12
 import { KIND_TR, packingGapText, scanResult, normalizeDims, packagingRef, lineProgress, packingTotals, packageActions, labelRows, newRequestId } from '../../../../packages/domain/src/shipPacking.js';
 import { packSuggestion } from '../../../../packages/domain/src/productLogistics.js';
 import { errorText } from '../errorText.js';
+import { shipToPanel } from './ShipToPanel.js';
 const short = (id) => String(id ?? '').slice(0, 8);
 const PRINT_CSS = `@media print { body * { visibility: hidden !important; } .pk-print, .pk-print * { visibility: visible !important; } .pk-print { position: absolute; left: 0; top: 0; } }
-@page { size: 100mm 150mm; margin: 0; }`;
+@page { size: 100mm 150mm; margin: 0; }
+/* r72: koyu tema etiketi koyulaştırmasın; etiket ekranda da kâğıttaki gibi beyaz zemin, siyah yazı */
+.kmi-content .pk-print { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.kmi-content .pk-print td { color: #000 !important; border-bottom: 0.2mm solid #bbb; }`;
 function svgNode(svg, testid) { const b = h('div', { 'data-testid': testid }); b.innerHTML = svg; return b; }
 /** 100×150 mm kurumsal koli/palet etiketi. Fiyat/ticari veri yok. */
 export function renderPackageLabel(d) {
+    const rows = labelRows(d), dense = rows.length > 13; // r72: adres ve iki dilli başlıkla satır artar; etiket 150 mm'yi aşmasın
     return h('div', { class: 'pk-print', 'data-testid': 'pk-label', 'data-kind': d.kind, style: 'width:100mm;height:150mm;box-sizing:border-box;padding:4mm;border:1px dashed #999;background:#fff;color:#000;font-family:sans-serif;display:flex;flex-direction:column;gap:2mm;overflow:hidden' },
         h('div', { style: 'display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:2mm' },
             h('img', { src: './assets/kurutlu-logo.png', alt: 'KURUTLU', 'data-testid': 'pk-label-logo', style: 'height:10mm' }),
             h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:20pt;font-weight:bold', 'data-testid': 'pk-label-kind' }, (KIND_TR[d.kind] ?? d.kind).toUpperCase()), h('div', { style: 'font-size:9pt' }, d.printNo > 1 ? `Tekrar baskı #${d.printNo}` : ''))),
         h('div', { style: 'display:flex;gap:3mm;align-items:flex-start' },
-            svgNode(qrToSvg(encodeQr(d.qrPayload, 'M'), 30), 'pk-label-qr'),
+            svgNode(qrToSvg(encodeQr(d.qrPayload, 'M'), dense ? 24 : 30), 'pk-label-qr'),
             h('div', { style: 'flex:1;min-width:0' }, h('div', { 'data-testid': 'pk-label-code', style: 'font-size:18pt;font-weight:bold;letter-spacing:1px' }, d.packageCode),
                 h('div', { style: 'font-size:8pt' }, 'KMI paket kimliği — okutarak doğrulayın'))),
-        h('table', { style: 'width:100%;border-collapse:collapse;font-size:10pt', 'data-testid': 'pk-label-rows' }, h('tbody', {}, ...labelRows(d).map(([k, v]) => h('tr', {}, h('td', { style: 'font-weight:bold;padding:0.6mm 2mm 0.6mm 0;white-space:nowrap;vertical-align:top' }, k), h('td', { style: 'padding:0.6mm 0' }, String(v ?? '—')))))),
+        h('table', { style: `width:100%;border-collapse:collapse;font-size:${dense ? '8pt' : '10pt'};line-height:1.15`, 'data-testid': 'pk-label-rows', 'data-dense': String(dense) }, h('tbody', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', { style: `font-weight:bold;padding:${dense ? '0.3mm' : '0.6mm'} 2mm ${dense ? '0.3mm' : '0.6mm'} 0;white-space:nowrap;vertical-align:top` }, k), h('td', { style: `padding:${dense ? '0.3mm' : '0.6mm'} 0;overflow-wrap:anywhere` }, String(v ?? '—')))))),
         h('div', { style: 'margin-top:auto' }, svgNode(code128ToSvg(encodeCode128B(d.packageCode), 0.33, 14), 'pk-label-barcode')));
 }
 export async function renderShipPackingScreen(container, api, opts = {}) {
     const shipId = opts.shipId ?? null;
     mount(container, h('div', { class: 'card' }, 'Yükleniyor…'));
-    let d;
-    try { d = await api.overview(shipId); }
+    let d, to = null;
+    try { [d, to] = await Promise.all([api.overview(shipId), shipId && opts.logistics ? opts.logistics.shipTo(shipId).catch((error) => ({ error })) : null]); }
     catch (e) { mount(container, h('div', { class: 'card', 'data-testid': 'pk-root' }, h('h1', {}, 'Paketleme istasyonu (koli / palet)'), h('div', { class: 'banner bad', 'data-testid': 'pk-error' }, errorText(e)))); return; }
     const redraw = (extra) => renderShipPackingScreen(container, api, { ...opts, ...extra });
     if (!shipId) {
@@ -96,6 +101,7 @@ export async function renderShipPackingScreen(container, api, opts = {}) {
         h('div', {}, h('a', { href: `#/teslimat-takip?sevk=${s.id}`, 'data-testid': 'pk-archive' }, 'Paket listesi ve sevkiyat arşivi')),
         ref ? h('div', { class: 'mut', 'data-testid': 'pk-ref' }, `Hazırlık kaydında paket bilgisi: ${ref}`) : null,
         msg, opts.scan ? h('div', { class: opts.scan.ok ? 'banner ok' : 'banner bad', 'data-testid': 'pk-scan-result', 'data-ok': String(opts.scan.ok) }, `${opts.scan.code}: ${opts.scan.text}`) : null,
+        shipToPanel(to, { canEdit: canManage && !locked, onSet: (id, why) => run(() => opts.logistics.setShipTo(s.id, id, why))(), onFail: (text) => { msg.className = 'banner bad'; msg.textContent = text; msg.scrollIntoView?.({ block: 'nearest' }); } }),
         printArea,
         h('h2', {}, 'Sevkiyattaki lotlar'),
         h('table', { 'data-testid': 'pk-lines' }, h('thead', {}, h('tr', {}, h('th', {}, 'Lot'), h('th', {}, 'Sevkiyatta'), h('th', {}, 'Kolilerde'), h('th', {}, 'Kalan'))),

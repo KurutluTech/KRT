@@ -1,4 +1,5 @@
 // KMI r61 · 064 Teslimat takibi: açık kalan adet, gecikme, müşteriye ne söylendiği; sevkiyat arşivi ve paket listesi.
+import { addressText } from '../../../../packages/domain/src/shipTo.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { CHANNEL_TR, CONFIRM_TR, FILTERS, NOTICE_KIND_TR, PURPOSE_TR, SHIP_TR, isPartial, localDay, nextStep, noticeNeed, promisedDate, shippedLate, stateOf } from '../../../../packages/domain/src/deliveryTrack.js';
 import { KIND_TR, packingGapText } from '../../../../packages/domain/src/shipPacking.js';
@@ -23,7 +24,7 @@ export function packingListDoc(l, printNo) {
     const c = l.content, t = (heads, rows) => h('table', {}, h('thead', {}, h('tr', {}, ...heads.map((x) => h('th', {}, x)))), h('tbody', {}, ...rows.map((r) => h('tr', {}, ...r.map((x) => h('td', {}, x ?? '—'))))));
     return h('div', { class: 'pl', 'data-testid': 'dt-doc' }, h('div', { class: 'plh' }, h('div', {}, h('div', { class: 'ttl2' }, 'PAKET LİSTESİ'), h('div', {}, 'KURUTLU TEKNOLOJİ')),
         h('div', {}, h('div', {}, h('b', {}, l.listNo)), h('div', {}, `Sürüm ${l.version} · ${day(l.createdAt)}`), printNo ? h('div', {}, `Baskı ${printNo}`) : null)),
-        h('p', {}, `Müşteri: ${c.customer ?? '—'}`, h('br', {}), `Müşteri sipariş no: ${c.customerPo ?? '—'}`, h('br', {}), `Ürün: ${c.productCode ?? '—'}${c.productName ? ` · ${c.productName}` : ''}`, h('br', {}), `İrsaliye no: ${c.deliveryNoteNo ?? '—'}`),
+        h('p', {}, `Müşteri: ${c.customer ?? '—'}`, h('br', {}), `Müşteri sipariş no: ${c.customerPo ?? '—'}`, h('br', {}), `Ürün: ${c.productCode ?? '—'}${c.productName ? ` · ${c.productName}` : ''}`, h('br', {}), `İrsaliye no: ${c.deliveryNoteNo ?? '—'}`, ...(c.shipTo ? [h('br', {}), h('span', { 'data-testid': 'dt-ship-to' }, `Sevk adresi: ${addressText(c.shipTo)}`), ...(c.shipTo.unloadingPoint ? [h('br', {}), `Boşaltma yeri: ${c.shipTo.unloadingPoint}`] : []), ...(c.shipTo.supplierNo ? [h('br', {}), `Tedarikçi no: ${c.shipTo.supplierNo}`] : [])] : [])),
         t(['Koli / palet', 'Palet', 'Lot · adet', 'Ölçü (cm)', 'Brüt (kg)'], (c.packages ?? []).map((p) => [`${KIND_TR[p.kind] ?? p.kind} ${p.code}`, p.parent, p.contents.map((x) => `${x.lot} · ${num(x.qty)}`).join(', ') || '—', p.dimsCm, p.grossKg == null ? null : num(p.grossKg)])),
         t(['Lot', 'Şarj no', 'Adet'], (c.lines ?? []).map((x) => [x.lot, x.heat, num(x.qty)])),
         h('p', {}, h('b', {}, `Toplam ${num(c.totalQty)} adet · ${c.boxCount} koli · ${c.palletCount} palet`), c.grossKg == null ? ' · brüt ağırlık: tartılmamış paket var' : ` · brüt ${num(c.grossKg)} kg`));

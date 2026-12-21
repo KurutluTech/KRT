@@ -187,6 +187,7 @@ import { createFixtureSetupApi } from './fixtureSetupApi.js';
 import { createFgWarehouseApi } from './fgWarehouseApi.js';
 import { renderFgWarehouseScreen } from './screens/FgWarehouseScreen.js';
 import { createShipPackingApi } from './shipPackingApi.js';
+import { createCustomerLogisticsApi } from './customerLogisticsApi.js';
 import { renderShipPackingScreen } from './screens/ShipPackingScreen.js';
 import { createToolAssemblyApi } from './toolAssemblyApi.js';
 import { renderToolAssemblyScreen } from './screens/ToolAssemblyScreen.js';
@@ -452,7 +453,7 @@ export const ROUTES = [
     { path: '/stok-sayim', label: 'Raf ve Sayım', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s, q) => renderStockCountScreen(el, createStockCountApi(c, s), { place: q?.get('raf') ?? null }) },
     { path: '/uretime-cikis', label: 'Üretime Çıkış', group: 'Satınalma / Depo', inMenu: true, render: (el, c, s, q) => renderWipScreen(el, createWipApi(c, s), { wo: q?.get('is') ?? null }) },
     { path: '/teslimat-takip', label: 'Teslimat Takibi', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderDeliveryTrackScreen(el, createDeliveryTrackApi(c, s), { ship: q?.get('sevk') ?? null }) },
-    { path: '/paketleme', label: 'Paketleme istasyonu (koli / palet)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderShipPackingScreen(el, createShipPackingApi(c, s), { shipId: q.get('sevk') }) },
+    { path: '/paketleme', label: 'Paketleme istasyonu (koli / palet)', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderShipPackingScreen(el, createShipPackingApi(c, s), { shipId: q.get('sevk'), logistics: createCustomerLogisticsApi(c, s) }) },
     { path: '/takimhane', label: 'Takımhane', group: 'Saha', inMenu: true, render: (el, c, s) => { const dc = createDocumentControlApi(c, s); return renderToolroomScreen(el, { api: createToolroomApi(c, s), lists: { pw: createProductWorkspaceApi(c, s), load: async () => (await dc.list('', '', true)).filter((r) => r.docType === 'TOOL_LIST' && r.status === 'ACTIVE').map((r) => ({ docNo: r.docNo, title: r.title, productId: r.productId, productCode: r.productCode, productName: r.productName, revision: r.revision, revisionId: r.revisionId, state: r.state, versionNo: r.latestVersionNo, opLinks: r.opLinks, awaiting: r.awaiting })) } }); } },
     { path: '/komuta', label: 'Performance Center', group: 'Yönetim', inMenu: true, render: (el, c, s, q) => renderPerformanceCenter(el, createPerformanceCenterSources(c, s), { today: istanbulToday(), dept: q.get('birim'), refreshMs: 60_000 }) },
     { path: '/sevkiyat-belgeleri', label: 'Sevkiyat belgeleri (fatura / irsaliye)', group: 'Muhasebe', inMenu: NEW_BACKEND_LIVE, render: (el, c, s, q, a) => renderShipmentDocsScreen(el, { api: createShipmentDocsApi(c, s), me: s?.user.id ?? null, canPrepare: a.actions.includes('SHIPMENT_MANAGE') || a.roles.some((x) => ['ADMIN'].includes(x)), canDecide: a.actions.includes('ACCOUNTING_MUTATION') || a.roles.some((x) => ['ADMIN'].includes(x)) }, {}) },
@@ -532,7 +533,7 @@ export const ROUTES = [
     { path: '/fizibilite', label: 'Teknik Fizibilite (parça · malzeme · üretilebilirlik)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderFeasibilityScreen(el, createFeasibilityApi(c, s)) },
     { path: '/teklifler', label: 'Teklifler (talep · fizibilite · teklif · onay)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderQuotesScreen(el, createQuotesApi(c, s)) },
     { path: '/musteriler', label: 'Müşteriler (kartlar)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderEntityGalleryScreen(el, galleryDeps(c, s), { kind: 'CUSTOMER', listHref: '#/musteriler-liste', listLabel: 'Kişiler · şartlar · teslimat (liste)' }) },
-    { path: '/musteriler-liste', label: 'Müşteriler (kişiler · şartlar · teslimat)', group: 'Yönetim', inMenu: false, render: (el, c, s) => renderCustomersScreen(el, createCustomersApi(c, s)) },
+    { path: '/musteriler-liste', label: 'Müşteriler (kişiler · şartlar · teslimat)', group: 'Yönetim', inMenu: false, render: (el, c, s) => renderCustomersScreen(el, createCustomersApi(c, s), { logistics: createCustomerLogisticsApi(c, s) }) },
     { path: '/makineler', label: 'Makineler (kartlar)', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => renderEntityGalleryScreen(el, galleryDeps(c, s, true), { kind: 'MACHINE', ...(canCreateMachine(a) ? { listHref: '#/makine-ekle', listLabel: '＋ Yeni makine ekle' } : {}) }) },
     { path: '/makine-ekle', label: 'Yeni makine ekle (tip · alt tip · kabiliyet)', group: 'Saha', inMenu: true, render: (el, c, s, q, a) => renderMachineCreateScreen(el, { io: makeMachineIo(c, s), access: a }) },
     { path: '/tedarikciler', label: 'Tedarikçiler (kartlar)', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderEntityGalleryScreen(el, galleryDeps(c, s), { kind: 'SUPPLIER', listHref: '#/katalog?k=tedarikci', listLabel: 'Katalog Merkezi' }) },
