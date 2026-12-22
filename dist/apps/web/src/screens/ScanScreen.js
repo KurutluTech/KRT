@@ -18,6 +18,8 @@ const LABEL = {
     MACHINE: 'Makine',
     SHIP: 'Sevkiyat',
     PO: 'Satınalma siparişi',
+    PERSON: 'Personel kartı',
+    ITEM: 'Serbest nesne',
     ASSET: 'Varlık',
     HOLD: 'Kalite bloğu',
 };
@@ -76,6 +78,15 @@ export function renderScanScreen(container, api, last, opts = {}) {
             const result = await api.record(raw.trim(), parsed.kind === 'KMI' ? parsed.type : null, parsed.kind === 'KMI' ? parsed.ref : null, source, `ui-scan-${Date.now()}`);
             if (result.resolution === 'RESOLVED' && result.scanType === 'MACHINE' && result.scanRef) { // r47: tezgâh etiketi doğrudan tezgâh sayfasını açar
                 location.hash = stationHref(result.scanRef);
+                return;
+            }
+            // r77: personel kartı → personel pasaportu (pasaport kendi kuralıyla açar); serbest nesne → nesne kartı. Okutma yukarıda kaydedildi.
+            if (result.resolution === 'RESOLVED' && result.resolvedId && result.scanType === 'PERSON') {
+                location.hash = `#/kart?t=PERSONNEL&id=${encodeURIComponent(result.resolvedId)}`;
+                return;
+            }
+            if (result.resolution === 'RESOLVED' && result.resolvedId && result.scanType === 'ITEM') {
+                location.hash = `#/nesne-etiketi?kod=${encodeURIComponent(result.resolvedId)}`;
                 return;
             }
             // r67: etiket iptal mi, kalite bloğu açık mı. Okunamazsa bu da söylenir; "sorun yok" sanılmasın.

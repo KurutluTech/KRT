@@ -8,7 +8,7 @@
 // because a second physical label for the same lot/shipment is a traceability risk.
 // Mirrored by supabase/migrations/0024_kmi_next_labels.sql.
 import { encodeKmiQr } from './scan.js';
-export const LABEL_LAYOUTS = ['A4_SHEET', 'THERMAL_62x40', 'TABLET'];
+export const LABEL_LAYOUTS = ['A4_SHEET', 'THERMAL_62x40', 'TABLET', 'DYMO_54x101', 'PTOUCH_24', 'PTOUCH_18', 'PTOUCH_12']; // r77: DYMO LabelWriter 54×101, Brother PT-P750W bantları
 export const LABEL_REPRINT_MIN_REASON = 5;
 export function labelCodeFromSequence(seq) {
     if (!Number.isInteger(seq) || seq < 1 || seq > 999999)

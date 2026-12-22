@@ -27,7 +27,7 @@ export const DS_CSS = `.kd{display:flex;flex-direction:column;gap:14px;color:#e2
 .kd .primary{background:var(--act-primary);color:#fff}.kd .go{background:var(--act-go);color:#fff}.kd .okb{background:var(--act-ok);color:#fff}.kd .warnb{background:var(--act-hold);color:#fff}.kd .danger{background:var(--act-no);color:#fff}.kd .ghost{background:var(--act-info);color:#e2e8f0}
 .kd button:disabled,.kd button[disabled]{background:var(--act-off);color:var(--act-off-fg);cursor:not-allowed;box-shadow:none}
 .kd button:focus-visible,.kd a:focus-visible,.kd input:focus-visible,.kd select:focus-visible,.kd textarea:focus-visible,.kd summary:focus-visible{outline:3px solid #67e8f9;outline-offset:2px}
-.kd .banner{padding:10px 14px;border-radius:10px;font-weight:700}.kd .banner.error{background:#7f1d1d;color:#fecaca}.kd .banner.info{background:#14532d;color:#bbf7d0}
+.kd .banner{padding:10px 14px;border-radius:10px;font-weight:700}.kd .banner.error{background:#7f1d1d;color:#fecaca}.kd .banner.info{background:#14532d;color:#bbf7d0}.kd .banner.warn{background:#78350f;color:#fde68a}
 .kd .tabs{display:flex;gap:6px;flex-wrap:wrap}.kd .tabs button{background:#0f172a;border:1px solid #334155;color:#cbd5e1}.kd .tabs button.on{background:#1d4ed8;border-color:#3b82f6;color:#fff}
 @media (max-width:1100px){.kd button,.kd a.btn{min-height:44px;font-size:15px}.kd input,.kd select,.kd textarea{min-height:44px;font-size:16px}}
 .kd .bar{height:8px;border-radius:99px;background:#1e293b;overflow:hidden}.kd .bar>i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#6366f1)}`;

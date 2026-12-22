@@ -193,7 +193,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
             case 'MAINTENANCE_TICKET': {
                 const t = await one('maintenance_tickets', 'id,machine_id,kind,severity,status,reason,created_at,updated_at', id);
                 const m = (await sel('machines', 'id,code', { id: `eq.${t.machineId}` }, undefined, 1))[0];
-                return { kind, id, statusCode: t.status, title: `Bakım/arıza ${id.slice(0, 8).toUpperCase()}`, subtitle: t.reason, createdAt: t.createdAt, links: m ? [{ kind: 'MACHINE', id: m.id, label: m.code }] : [],
+                return { kind, id, statusCode: t.status, ticketKind: t.kind, title: `Bakım/arıza ${id.slice(0, 8).toUpperCase()}`, subtitle: t.reason, createdAt: t.createdAt, links: m ? [{ kind: 'MACHINE', id: m.id, label: m.code }] : [],
                     status: pill(TICKET_TR[t.status] ?? t.status, t.status === 'CLOSED' || t.status === 'RETURNED_TO_SERVICE' ? 'ok' : t.status === 'TEST_PENDING' ? 'warn' : 'bad'),
                     kpis: [{ label: 'Tür', value: KIND_TR[t.kind] ?? t.kind }, { label: 'Önem', value: SEV_TR[t.severity]?.[0] ?? t.severity }, { label: 'Açılış', value: ts(t.createdAt) }, { label: 'Son işlem', value: ts(t.updatedAt) }] };
             }

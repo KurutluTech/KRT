@@ -1,10 +1,12 @@
-// KMI r75 · FR 05.02 Arıza Bildirim ve Takip Formu: bakım kaydının verisiyle doldurulur, A4 PDF olarak yazdırılır ve kaydın dosyasında saklanır.
+// KMI r75 (düzen r77) · FR 05.02 Arıza Bildirim ve Takip Formu: bakım kaydının verisiyle doldurulur, A4 PDF olarak yazdırılır ve kaydın dosyasında saklanır.
 // KMI'de olmayan bilgi boş basılır, uydurulmaz. Elle doldurulan alanlar (aciliyet, teşhis eden, tamir kararı, GM onayı…) sunucuda saklanır.
 import { h } from '../../../packages/ui/src/h.js';
 import { errorText } from './errorText.js';
 import { formatStamp } from '../../../packages/domain/src/temporal.js';
 import { fromBase64, toBase64 } from './kx.js';
 
+/** r77: formun açıldığı bakım kaydı türleri (arıza ve planlı bakım). Sunucu türe bakmaz; bu yalnız ekranda nerede görüneceğidir. */
+export const FORM_KINDS = ['FAULT', 'PLANNED'];
 export const FORM_CODE = 'FR 05.02', FORM_REV = 'Rev.00 / 02.01.2020';
 export const URGENCY_TR = { COK_ACIL: 'Çok Acil', ACIL: 'Acil', ACIL_DEGIL: 'Acil Değil' };
 /** Kayıttaki önem derecesinden aciliyet: yalnız açık karşılığı olanlar. "Orta" önem için aciliyeti kişi seçer. */
@@ -48,7 +50,9 @@ export function formModel(d) {
         tamir: [txt(rep?.name), dayTr(rep?.at)], aciklama: txt(s.explanation) || [txt(n.externalService), ...outside].filter(Boolean).join('; '), gm: [txt(s.gmName), dayTr(s.gmAt)],
     };
 }
-// ---- A4 çizim (kâğıt formun düzeni: başlık, A/B/C bölümleri, imza kutuları) ----
+// ---- A4 çizim: kâğıt FR 05.02'nin düzeni (r77: Ender'in fotoğraftan ölçtüğü düzene birebir) ----
+// Üstte çerçeve dışı logo | iki satır başlık | Form Tarihi / Saat / Sıra Numarası. Tek dış çerçeveli ana tablo: sol etiket sütunu genişliğin %32'si,
+// etiketler BÜYÜK HARF ve ":" ile; A/B/C başlıkları ortalı kalın. Altta çerçeve dışı "Sayfa 1/1" ve "FR 05.02 Rev.00/02.01.2020".
 const MM = 8; // 1 mm = 8 piksel (≈203 dpi)
 export const PAGE = { w: 210 * MM, h: 297 * MM };
 /** Metni genişliğe göre satırlara böler; sığmayan uzun kelimeyi de böler. */
@@ -67,66 +71,63 @@ export function wrapLines(measure, text, maxW) {
     while (out.length > 1 && out[out.length - 1] === '') out.pop();
     return out;
 }
+/** Kâğıt formun ölçüleri (mm). Satır birimi U: ana tablo 23,5 birim yüksekliğinde. */
+export const LAYOUT = { L: 12, R: 198, TOP: 37, U: 10.4, LABEL: 0.32, COLS: [0.32, 0.34, 0.34] };
 export function drawFaultForm(ctx, m, logo, stamp) {
-    const X = (mm) => mm * MM, L = 12, R = 198, W = R - L;
+    const X = (mm) => mm * MM, { L, R, U } = LAYOUT, W = R - L, LW = W * LAYOUT.LABEL;
+    const C1 = L + W * LAYOUT.COLS[0], C2 = C1 + W * LAYOUT.COLS[1], cols = [[L, C1], [C1, C2], [C2, R]];
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PAGE.w, PAGE.h);
     ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.textBaseline = 'middle';
     const font = (pt, bold) => { ctx.font = `${bold ? 'bold ' : ''}${Math.round(pt * MM * 0.3528)}px Arial, Helvetica, sans-serif`; };
-    const box = (x, y, w, hh, lw = 0.3) => { ctx.lineWidth = X(lw); ctx.strokeRect(X(x), X(y), X(w), X(hh)); };
-    const shade = (x, y, w, hh) => { ctx.fillStyle = '#e6e6e6'; ctx.fillRect(X(x), X(y), X(w), X(hh)); ctx.fillStyle = '#000'; };
+    const line = (x1, y1, x2, y2, lw = 0.3) => { ctx.lineWidth = X(lw); ctx.beginPath(); ctx.moveTo(X(x1), X(y1)); ctx.lineTo(X(x2), X(y2)); ctx.stroke(); };
+    const hline = (y) => line(L, y, R, y);
+    const vline = (x, y1, y2) => line(x, y1, x, y2);
     const t = (s, x, y, pt = 9, bold = false, align = 'left') => { font(pt, bold); ctx.textAlign = align; ctx.fillText(s, X(x), X(y)); };
-    /** Kutuya sığdırarak yazar: önce 10 pt, sığmazsa 7 pt'ye kadar küçültür; yine sığmazsa son satıra "…" koyar. */
-    const para = (s, x, y, w, hh, pt = 10) => {
+    /** Kutuya sığdırarak yazar: 10 pt'den 6,5 pt'ye kadar küçültür; yine sığmazsa son satıra "…" koyar. Düzen hiç değişmez. */
+    const para = (s, x, y, w, hh, pt = 10, center = false) => {
         if (!s) return;
         let lines, size = pt, lh;
-        for (; size >= 7; size -= 0.5) { font(size); lh = size * 0.3528 * 1.3; lines = wrapLines((q) => ctx.measureText(q).width, s, X(w - 3)); if (lines.length * lh <= hh - 2) break; }
-        const max = Math.max(1, Math.floor((hh - 2) / lh));
+        for (; size >= 6.5; size -= 0.5) { font(size); lh = size * 0.3528 * 1.25; lines = wrapLines((q) => ctx.measureText(q).width, s, X(w - 3)); if (lines.length * lh <= hh - 1.6) break; }
+        const max = Math.max(1, Math.floor((hh - 1.6) / lh));
         if (lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = `${lines[max - 1].replace(/.{0,2}$/, '')}…`; }
+        const top = center ? y + (hh - lines.length * lh) / 2 : y + 0.8;
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        lines.forEach((ln, i) => ctx.fillText(ln, X(x + 1.5), X(y + 1.2 + i * lh)));
+        lines.forEach((ln, i) => ctx.fillText(ln, X(x + 1.5), X(top + i * lh + 0.15)));
         ctx.textBaseline = 'middle';
     };
-    // Başlık: logo | form adı | doküman bilgisi
-    const hy = 10, hh = 24;
-    box(L, hy, W, hh, 0.5); box(L, hy, 48, hh); box(R - 50, hy, 50, hh);
-    if (logo) { const k = Math.min(42 / logo.width, 14 / logo.height) * MM; const lw = logo.width * k, lh = logo.height * k; ctx.drawImage(logo, X(L + 24) - lw / 2, X(hy + hh / 2) - lh / 2, lw, lh); }
-    else t('KURUTLU TECHNOLOGIES', L + 24, hy + hh / 2, 10, true, 'center');
-    t('ARIZA BİLDİRİM VE', L + 48 + (W - 98) / 2, hy + 9, 14, true, 'center'); t('TAKİP FORMU', L + 48 + (W - 98) / 2, hy + 16, 14, true, 'center');
-    [['Doküman No', FORM_CODE], ['Revizyon', FORM_REV], ['Sayfa', '1 / 1']].forEach(([k, v], i) => { const y = hy + i * 8; if (i) { ctx.lineWidth = X(0.2); ctx.beginPath(); ctx.moveTo(X(R - 50), X(y)); ctx.lineTo(X(R), X(y)); ctx.stroke(); } t(k, R - 48.5, y + 4, 7.5, true); t(v, R - 1.5, y + 4, 7.5, false, 'right'); });
-    // Form tarihi / saat / sıra numarası
-    const ty = hy + hh + 3, cw = W / 3;
-    [['Form Tarihi', m.formDate], ['Saat', m.formTime], ['Sıra Numarası', m.formNo]].forEach(([k, v], i) => { const x = L + i * cw; box(x, ty, cw, 9); shade(x + 0.15, ty + 0.15, 30, 8.7); t(k, x + 2, ty + 4.5, 8.5, true); t(v, x + 33, ty + 4.5, 10.5, i === 2); });
-    ctx.lineWidth = X(0.3); [0, 1, 2].forEach((i) => { ctx.beginPath(); ctx.moveTo(X(L + i * cw + 30.3), X(ty)); ctx.lineTo(X(L + i * cw + 30.3), X(ty + 9)); ctx.stroke(); });
-    // Bölüm başlığı
-    const head = (y, s) => { shade(L, y, W, 7); box(L, y, W, 7, 0.4); t(s, L + 2, y + 3.6, 10, true); return y + 7; };
-    const row = (y, label, value, hgt, lw = 50) => { box(L, y, lw, hgt); box(L + lw, y, W - lw, hgt); font(9, true); ctx.textAlign = 'left'; ctx.textBaseline = 'top'; wrapLines((q) => ctx.measureText(q).width, label, X(lw - 3)).forEach((ln, i) => ctx.fillText(ln, X(L + 1.5), X(y + 1.6 + i * 4.2))); ctx.textBaseline = 'middle'; para(value, L + lw, y, W - lw, hgt); return y + hgt; };
-    let y = head(ty + 12, 'A- ARIZA BİLDİRİMİ YAPILAN MAKİNE / EKİPMAN');
-    y = row(y, 'Makine / Ekipman Adı', m.machineName, 9);
-    y = row(y, 'Makine / Ekipman No', m.machineNo, 9);
-    y = row(y, 'Arıza Tanımı', m.tanim, 20);
-    y = row(y, 'Arıza Nedeni', m.neden, 16);
-    y = row(y, 'Yapılacak İşlemler', m.islemler, 20);
-    y = row(y, 'Değiştirilecek Parçalar', m.parcalar, 14);
-    // B: aciliyet + 3 imza kutusu
-    y = head(y + 3, 'B- ACİLİYET DURUMU');
-    box(L, y, W, 11);
-    ['COK_ACIL', 'ACIL', 'ACIL_DEGIL'].forEach((k, i) => { const x = L + 12 + i * (W / 3); box(x, y + 3, 5, 5, 0.4); if (m.urgency === k) { ctx.lineWidth = X(0.6); ctx.beginPath(); ctx.moveTo(X(x + 1), X(y + 5.6)); ctx.lineTo(X(x + 2.2), X(y + 7)); ctx.lineTo(X(x + 4.2), X(y + 3.8)); ctx.stroke(); } t(URGENCY_TR[k], x + 7, y + 5.6, 10, m.urgency === k); });
-    y += 11;
-    const sign = (y0, cells, hgt) => { const w3 = W / 3; cells.forEach(([title, v], i) => { const x = L + i * w3; box(x, y0, w3, hgt); shade(x + 0.15, y0 + 0.15, w3 - 0.3, 6.7); box(x, y0, w3, 7); t(title, x + w3 / 2, y0 + 3.6, 8.5, true, 'center');
-        if (Array.isArray(v)) { t('Adı Soyadı:', x + 1.5, y0 + 11, 8, true); para(v[0], x + 17, y0 + 7.6, w3 - 17, 9, 9); t('İmza:', x + 1.5, y0 + hgt - 13, 8, true); t('Tarih:', x + 1.5, y0 + hgt - 4.5, 8, true); t(v[1], x + 13, y0 + hgt - 4.5, 9); }
-        else para(v, x, y0 + 7, w3, hgt - 7, 9); }); return y0 + hgt; };
-    y = sign(y, [['Arızayı Bildiren', m.bildiren], ['Arızayı Teşhis Eden', m.teshis], ['Tamir Kararını Veren', m.karar]], 30);
-    // C: etkiler ve sonuç
-    y = head(y + 3, 'C- ARIZA ETKİLERİ VE SONUÇLARI');
-    y = row(y, 'Toplam Duruş Süresi', m.durus, 9);
-    y = row(y, 'Duruşun Maliyeti', m.maliyet, 9);
-    y = row(y, 'Sonuç', m.sonuc, 20);
-    const w3 = W / 3, ch = Math.max(30, Math.min(40, 297 - 12 - y));
-    [['Tamir Eden', m.tamir], ['Açıklama', m.aciklama], ['Genel Müdür Onay', m.gm]].forEach(([title, v], i) => { const x = L + i * w3; box(x, y, w3, ch); shade(x + 0.15, y + 0.15, w3 - 0.3, 6.7); box(x, y, w3, 7); t(title, x + w3 / 2, y + 3.6, 8.5, true, 'center');
-        if (i === 1) { para(v, x, y + 7, w3, ch - 13, 9); t('Tarih:', x + 1.5, y + ch - 4.5, 8, true); }
-        else { t('Adı Soyadı:', x + 1.5, y + 11, 8, true); para(v[0], x + 17, y + 7.6, w3 - 17, 9, 9); t('İmza:', x + 1.5, y + ch - 13, 8, true); t('Tarih:', x + 1.5, y + ch - 4.5, 8, true); t(v[1], x + 13, y + ch - 4.5, 9); } });
-    box(L, ty + 12, W, y + ch - ty - 12, 0.5);
-    t(stamp ?? '', L, 297 - 7, 6.5, false);
+    // ÜST (çerçeve dışı)
+    if (logo) { const k = Math.min(44 / logo.width, 13 / logo.height) * MM; ctx.drawImage(logo, X(L), X(21) - (logo.height * k) / 2, logo.width * k, logo.height * k); }
+    else { t('KURUTLU', L, 18.5, 16, true); t('TECHNOLOGIES', L, 25, 7.5, true); }
+    t('ARIZA BİLDİRİM VE TAKİP', 105, 18, 14, true, 'center'); t('FORMU', 105, 25, 14, true, 'center');
+    [['Form Tarihi :', m.formDate], ['Saat :', m.formTime], ['Sıra Numarası :', m.formNo]].forEach(([k, v], i) => { const y = 14 + i * 6.2; t(k, 146, y, 9); if (v) t(v, 174, y, 9.5, i === 2); });
+    // ANA TABLO
+    let y = LAYOUT.TOP; const top = y;
+    const head = (s) => { t(s, 105, y + U / 2, 10, true, 'center'); y += U; hline(y); };
+    const row = (label, value, hgt = U, vcenter = false) => { t(label, L + 1.8, y + hgt / 2, 9); vline(L + LW, y, y + hgt); para(value, L + LW, y, W - LW, hgt, 10, vcenter || hgt <= U); y += hgt; hline(y); };
+    const three = (labels, hgt = U, bold = false) => { cols.forEach(([a, b], i) => t(labels[i], (a + b) / 2, y + hgt / 2, 9, bold, 'center')); vline(C1, y, y + hgt); vline(C2, y, y + hgt); y += hgt; hline(y); };
+    const signs = (cells) => { const hgt = 2 * U; cols.forEach(([a, b], i) => { const v = cells[i]; if (Array.isArray(v)) { para(v[0], a, y, b - a, hgt - 5, 9.5); if (v[1]) t(v[1], a + 13, y + hgt - 2.6, 8.5); } else para(v, a, y, b - a, hgt - 5, 9); t('TARİH:', a + 1.5, y + hgt - 2.6, 7); });
+        vline(C1, y, y + hgt); vline(C2, y, y + hgt); y += hgt; hline(y); };
+    head('A- ARIZA BİLDİRİMİ YAPILAN MAKİNE / EKİPMAN');
+    row('MAKİNE / EKİPMAN ADI :', m.machineName); row('MAKİNE / EKİPMAN NO :', m.machineNo); row('ARIZA TANIMI :', m.tanim);
+    row('ARIZA NEDENİ :', m.neden); row('YAPILACAK İŞLEMLER :', m.islemler); row('DEĞİŞTİRİLECEK PARÇALAR :', m.parcalar);
+    head('B- ACİLİYET DURUMU');
+    ['COK_ACIL', 'ACIL', 'ACIL_DEGIL'].forEach((k, i) => { const [a, b] = cols[i], s = 6, x = (a + b) / 2 - s / 2, by = y + U - s / 2; ctx.lineWidth = X(0.35); ctx.strokeRect(X(x), X(by), X(s), X(s));
+        if (m.urgency === k) { ctx.lineWidth = X(0.6); ctx.beginPath(); ctx.moveTo(X(x + 1), X(by + 1)); ctx.lineTo(X(x + s - 1), X(by + s - 1)); ctx.moveTo(X(x + s - 1), X(by + 1)); ctx.lineTo(X(x + 1), X(by + s - 1)); ctx.stroke(); } });
+    y += 2 * U; hline(y);
+    three(['ÇOK ACİL', 'ACİL', 'ACİL DEĞİL']);
+    y += U / 2; hline(y);
+    three(['ARIZAYI BİLDİREN', 'ARIZAYI TEŞHİS EDEN', 'TAMİR KARARINI VEREN']);
+    signs([m.bildiren, m.teshis, m.karar]);
+    head('C- ARIZA ETKİLERİ VE SONUÇLARI');
+    row('TOPLAM DURUŞ SÜRESİ :', m.durus); row('DURUŞUN MALİYETİ :', m.maliyet); row('SONUÇ :', m.sonuc, 3 * U);
+    three(['TAMİR EDEN', 'AÇIKLAMA', 'GENEL MÜDÜR ONAY']);
+    const bottom = y + 2 * U;
+    { const hgt = 2 * U; cols.forEach(([a, b], i) => { const v = [m.tamir, m.aciklama, m.gm][i]; if (Array.isArray(v)) { para(v[0], a, y, b - a, hgt - 5, 9.5); if (v[1]) t(v[1], a + 13, y + hgt - 2.6, 8.5); } else para(v, a, y, b - a, hgt - 5, 9); t('TARİH:', a + 1.5, y + hgt - 2.6, 7); });
+        vline(C1, y, bottom); vline(C2, y, bottom); }
+    ctx.lineWidth = X(0.5); ctx.strokeRect(X(L), X(top), X(W), X(bottom - top));
+    // ALT (çerçeve dışı)
+    t('Sayfa 1/1', L, bottom + 4.5, 7.5); t(`${FORM_CODE} ${FORM_REV.replace(/\s*\/\s*/, '/')}`, R, bottom + 4.5, 7.5, false, 'right');
+    if (stamp) { ctx.fillStyle = '#888'; t(stamp, 105, bottom + 4.5, 6, false, 'center'); ctx.fillStyle = '#000'; }
 }
 /** Tek sayfalık A4 PDF: içinde JPEG resim (Türkçe harfler resimde olduğu için yazı tipi gömmek gerekmez). */
 export function jpegToPdf(jpeg, wPx, hPx) {

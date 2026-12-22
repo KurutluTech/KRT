@@ -6,7 +6,7 @@ import { h, mount } from '../../../../packages/ui/src/h.js';
 import { DS_CSS, kpi, pill, stateBox } from '../ds.js';
 import { errorText, isSetupPending } from '../errorText.js';
 import { formatStamp } from '../../../../packages/domain/src/temporal.js';
-import { ACTION_TR, BASE_TR, CATEGORY_BY_KEY, GROUPS, LAYOUT_TR, ONLY_TR, historyHref, localLabel, mergeSummary, needsReprint, openHref, rowState, scanOpenOptions, scanOpenTr, scanPreview, totals } from '../../../../packages/domain/src/labelLibrary.js';
+import { ACTION_TR, BASE_TR, CATEGORY_BY_KEY, GROUPS, LAYOUT_TR, defaultPtouchCode, isPtouch, itemError, itemHref, onlyOptions, pageCss, historyHref, localLabel, mergeSummary, needsReprint, openHref, rowState, scanOpenOptions, scanOpenTr, scanPreview, totals } from '../../../../packages/domain/src/labelLibrary.js';
 import { renderLabel } from './LabelScreen.js';
 const CSS = `${DS_CSS}.ll{max-width:1100px;margin:0 auto}
 .ll .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}
@@ -29,7 +29,10 @@ const CSS = `${DS_CSS}.ll{max-width:1100px;margin:0 auto}
 .ll-sheet{display:flex;flex-wrap:wrap;gap:2mm}.ll-sheet>*{break-inside:avoid;max-width:100%}
 #ll-print-root{display:none}
 @media print{html.ll-print,html.ll-print body{background:white!important;color-scheme:light!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important}html.ll-print body>:not(#ll-print-root){display:none!important}html.ll-print #ll-print-root{display:block!important}}`;
-const PAGE_CSS = { A4_SHEET: '@media print{@page{size:A4;margin:4mm}#ll-print-root .ll-sheet{width:201mm}}', THERMAL_62x40: '@media print{@page{size:62mm 40mm;margin:0}#ll-print-root .ll-sheet{width:62mm!important;display:block!important}#ll-print-root .ll-sheet>*{break-after:page;border:none!important}#ll-print-root .ll-sheet>:last-child{break-after:auto}}' };
+// r77: son seçilen yazıcı bu cihazda hatırlanır (DYMO / P-touch / A4).
+const LS_LAYOUT = 'kmi.ll.layout', LS_CODE = 'kmi.ll.ptcode';
+const lsGet = (k) => { try { return globalThis.localStorage?.getItem(k) ?? null; } catch { return null; } };
+const lsSet = (k, v) => { try { globalThis.localStorage?.setItem(k, v); } catch { /* özel pencere: hatırlanmaz */ } };
 // Yazdırırken yalnız etiketler sayfa üretsin: kopyası body'nin doğrudan çocuğu olur, uygulamanın geri kalanı display:none.
 export function printSheet(sheet, win = window) {
     const doc = win.document;
@@ -55,11 +58,13 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
         return;
     }
     const cats = mergeSummary(sum);
-    const st = { sel: opts.type && CATEGORY_BY_KEY[opts.type] && cats.some((c) => c.key === opts.type) ? opts.type : null, q: '', only: opts.only === 'NEVER' ? 'NEVER' : '', layout: 'A4_SHEET', data: null, err: null, checked: new Set(), loading: false };
+    const cats0 = cats;
+    const st = { sel: opts.type && CATEGORY_BY_KEY[opts.type] && cats.some((c) => c.key === opts.type) ? opts.type : null, q: '', only: opts.only === 'NEVER' ? 'NEVER' : '', layout: LAYOUT_TR[lsGet(LS_LAYOUT)] ? lsGet(LS_LAYOUT) : 'A4_SHEET', code: lsGet(LS_CODE) === 'BARKOD' ? 'BARKOD' : lsGet(LS_CODE) === 'QR' ? 'QR' : null, data: null, err: null, checked: new Set(), loading: false };
     const ids = new Map(); // satır → istek no: aynı ekranda yeniden denenirse baskı iki kez sayılmaz
     const msg = h('div', { class: 'msg', 'data-testid': 'll-msg', 'aria-live': 'polite' });
     const sheet = h('div', { class: 'll-sheet', 'data-testid': 'll-sheet' });
-    const pageCss = h('style', {}, PAGE_CSS.A4_SHEET);
+    const pageStyle = h('style', {}, pageCss(st.layout));
+    if (opts.q) st.q = String(opts.q).slice(0, 80);
     const listHost = h('div', { 'data-testid': 'll-detail' });
     const say = (text, kind = '') => { msg.className = `msg ${kind}`; msg.textContent = text; };
     const head = h('div', { class: 'head' }, h('h1', { class: 'grow' }, 'QR / Barkod Kütüphanesi'), h('a', { class: 'btn ghost', href: '#/tara', 'data-testid': 'll-scan' }, 'QR okut'));
@@ -93,7 +98,7 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
     }
     const key = (r) => r.id ?? `code:${r.code}`;
     async function pick(type) {
-        if (st.sel !== type) { st.sel = type; st.q = ''; st.only = ''; st.checked.clear(); sheet.replaceChildren(); say(''); }
+        if (st.sel !== type) { st.sel = type; st.q = ''; st.only = ''; itemForm = false; st.checked.clear(); sheet.replaceChildren(); say(''); }
         drawCats();
         await load();
         listHost.scrollIntoView?.({ block: 'start' });
@@ -104,8 +109,12 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
         const tracked = c.print === 'SERVER', rows = st.data?.rows ?? [], canRe = !!sum.canReprint;
         const search = h('input', { type: 'search', value: st.q, placeholder: 'Ara: kod, ad, etiket no', 'data-testid': 'll-q', 'aria-label': 'Ara' });
         let tmr; search.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = search.value.trim(); void load(); }, 300); });
-        const only = tracked ? h('select', { 'data-testid': 'll-only', 'aria-label': 'Süzgeç', onChange: (e) => { st.only = e.target.value; void load(); } }, ...Object.entries(ONLY_TR).map(([v, l]) => h('option', { value: v, ...(st.only === v ? { selected: 'selected' } : {}) }, l))) : null;
-        const layout = h('select', { 'data-testid': 'll-layout', 'aria-label': 'Etiket ölçüsü', onChange: (e) => { st.layout = e.target.value; pageCss.textContent = PAGE_CSS[st.layout]; sheet.replaceChildren(); printBtn.disabled = true; } }, ...Object.entries(LAYOUT_TR).map(([v, l]) => h('option', { value: v, ...(st.layout === v ? { selected: 'selected' } : {}) }, l)));
+        const only = tracked ? h('select', { 'data-testid': 'll-only', 'aria-label': 'Süzgeç', onChange: (e) => { st.only = e.target.value; void load(); } }, ...Object.entries(onlyOptions(st.sel)).map(([v, l]) => h('option', { value: v, ...(st.only === v ? { selected: 'selected' } : {}) }, l))) : null;
+        const layout = h('select', { 'data-testid': 'll-layout', 'aria-label': 'Etiket ölçüsü', onChange: (e) => { st.layout = e.target.value; lsSet(LS_LAYOUT, st.layout); pageStyle.textContent = pageCss(st.layout); sheet.replaceChildren(); printBtn.disabled = true; drawList(); } }, ...Object.entries(LAYOUT_TR).map(([v, l]) => h('option', { value: v, ...(st.layout === v ? { selected: 'selected' } : {}) }, l)));
+        const ptCode = st.code ?? defaultPtouchCode(st.layout);
+        const codeSel = isPtouch(st.layout) ? h('select', { 'data-testid': 'll-ptcode', 'aria-label': 'Bantta kod', onChange: (e) => { st.code = e.target.value; lsSet(LS_CODE, st.code); sheet.replaceChildren(); printBtn.disabled = true; drawList(); } },
+            h('option', { value: 'QR', ...(ptCode === 'QR' ? { selected: 'selected' } : {}) }, 'QR kod'), h('option', { value: 'BARKOD', ...(ptCode === 'BARKOD' ? { selected: 'selected' } : {}) }, 'Barkod (Code128)')) : null;
+        const ptNote = isPtouch(st.layout) ? h('div', { class: 'mut', 'data-testid': 'll-ptnote', style: 'flex-basis:100%;font-size:12px' }, st.layout === 'PTOUCH_12' && ptCode === 'QR' ? '12 mm bantta QR yalnız etiket kodunu taşır: telefonun kendi kamerası açmaz, KMI içindeki "QR okut" ile okutun. Telefon kamerası için 18 ya da 24 mm bant seçin.' : 'Yazdır penceresinde yazıcı olarak Brother PT-P750W, kâğıt olarak takılı bant genişliğini seçin.') : st.layout === 'DYMO_54x101' ? h('div', { class: 'mut', 'data-testid': 'll-dymonote', style: 'flex-basis:100%;font-size:12px' }, 'Yazdır penceresinde DYMO LabelWriter 450 ve 54×101 mm etiketi, yönü yatay seçin.') : null;
         const mayPrint = cats.find((x) => x.key === st.sel)?.stat?.canPrint !== false; // ayar: bu türü basma izni (sunucu ayrıca denetler)
         const selectable = (r) => mayPrint && (!tracked || !needsReprint(r) || canRe);
         const rowEl = (r) => {
@@ -131,12 +140,40 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
             goBtn.textContent = `Etiketleri hazırla (${sel.length})`; goBtn.disabled = !sel.length;
             footer.replaceChildren(...(mayPrint ? [all, none, ...(re ? [reason] : []), goBtn, printBtn] : [h('span', { class: 'mut', 'data-testid': 'll-noprint' }, 'Rolünüz bu türün etiketini basamaz (QR / Barkod Kütüphanesi ayarı). Listeyi görebilirsiniz.')]));
         }
+        const addBtn = st.sel === 'ITEM' && sum.canCreateItem && !itemForm ? h('button', { type: 'button', class: 'primary', 'data-testid': 'll-item-add', onClick: () => { itemForm = true; drawList(); } }, '+ Yeni nesne') : null;
         const more = st.data && st.data.total > rows.length ? h('div', { class: 'mut', 'data-testid': 'll-more', style: 'padding:8px 10px' }, `İlk ${rows.length} gösteriliyor (toplam ${st.data.total}). Aramayla daraltın.`) : null;
         const body = st.loading && !st.data ? stateBox('loading', 'Yükleniyor', '', 'll-loading') : st.err ? stateBox('error', 'Liste alınamadı', st.err, 'll-list-error') : !rows.length ? h('div', { class: 'empty', 'data-testid': 'll-empty', style: 'padding:12px' }, st.q || st.only ? 'Bu aramaya uyan kayıt yok.' : 'Bu türde henüz kayıt yok.') : h('div', { class: 'list', 'data-testid': 'll-list' }, ...rows.map(rowEl), more);
         listHost.replaceChildren(h('section', { class: 'panel', 'data-testid': 'll-panel', 'data-type': st.sel },
             h('h2', {}, c.title), h('div', { class: 'mut', style: 'margin:-4px 0 10px', 'data-testid': 'll-opens' }, `Siz okutunca açılan: ${sum.scanOpen?.[st.sel] && sum.scanOpen[st.sel] !== 'OZET' ? scanOpenTr(st.sel, sum.scanOpen[st.sel]) : c.opens}.`, tracked ? '' : ' Bu etiketlerin baskı kaydı tutulmaz; kod değişmediği sürece istediğiniz kadar basabilirsiniz.'),
-            h('div', { class: 'ctl' }, search, only, layout), body, footer));
+            itemForm ? itemFormEl() : null, h('div', { class: 'ctl' }, search, only, layout, codeSel, addBtn, ptNote), body, footer));
         foot();
+    }
+    // ---- r77 serbest nesne ekleme (yalnız "nesne ekler / düzenler" izni olan rol; sunucu ayrıca denetler) ----
+    let itemForm = false, itemReq = reqId();
+    function itemFormEl() {
+        const cats = [...new Set((st.data?.rows ?? []).map((r) => r.fields?.[2]?.[1]).filter(Boolean))];
+        const f = { name: h('input', { type: 'text', maxlength: '120', 'data-testid': 'll-item-name', placeholder: 'Ad (ör. Şarjlı matkap Makita 18V)' }),
+            category: h('input', { type: 'text', maxlength: '60', list: 'll-item-cats', 'data-testid': 'll-item-cat', placeholder: 'Tür (ör. El aleti)' }),
+            location: h('input', { type: 'text', maxlength: '120', 'data-testid': 'll-item-loc', placeholder: 'Yer (isteğe bağlı, ör. Bakım dolabı)' }),
+            note: h('textarea', { maxlength: '500', rows: '2', 'data-testid': 'll-item-note', placeholder: 'Not (isteğe bağlı)' }) };
+        const err = h('div', { class: 'msg err', 'data-testid': 'll-item-err' });
+        const save = h('button', { type: 'button', class: 'primary', 'data-testid': 'll-item-save', onClick: async () => {
+                const v = { name: f.name.value, category: f.category.value, location: f.location.value, note: f.note.value };
+                const bad = itemError(v);
+                if (bad) { err.textContent = bad; return; }
+                save.disabled = true; err.textContent = '';
+                try {
+                    const r = await api.itemSave(null, v, true, itemReq);
+                    itemReq = reqId(); itemForm = false;
+                    say(`${r.code} · ${r.name} eklendi. Listeden işaretleyip etiketini basabilirsiniz.`, 'ok');
+                    st.q = ''; await load();
+                    try { const s2 = await api.summary(); const fresh = mergeSummary(s2); for (const x of cats0) x.stat = fresh.find((y) => y.key === x.key)?.stat ?? x.stat; drawCats(); } catch { /* sayılar sonra tazelenir */ }
+                }
+                catch (e) { err.textContent = errorText(e); save.disabled = false; }
+            } }, 'Kaydet');
+        return h('div', { class: 'panel', 'data-testid': 'll-item-form', style: 'display:grid;gap:8px;margin-bottom:10px;background:rgba(2,6,23,.45)' }, h('b', {}, 'Yeni serbest nesne'), h('datalist', { id: 'll-item-cats' }, ...cats.map((x) => h('option', { value: x }))),
+            f.name, f.category, f.location, f.note, h('div', { class: 'mut', style: 'font-size:12px' }, 'Nesneye NS-00001 gibi bir kod verilir. Ekleme ve her değişiklik denetim kaydına geçer.'), err,
+            h('div', { class: 'ctl' }, h('button', { type: 'button', class: 'ghost', 'data-testid': 'll-item-cancel', onClick: () => { itemForm = false; drawList(); } }, 'Vazgeç'), save));
     }
     const printBtn = h('button', { type: 'button', class: 'okb', 'data-testid': 'll-print', disabled: true, onClick: () => printSheet(sheet) }, 'Yazdır');
     async function prepare(c, rows, reasonEl) {
@@ -150,11 +187,11 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
         for (const r of sel) {
             say(`Hazırlanıyor… ${r.code}`);
             try {
-                if (c.print === 'LOCAL') sheet.append(renderLabel({ ...localLabel(st.sel, r), ...big }, st.layout));
+                if (c.print === 'LOCAL') sheet.append(renderLabel({ ...localLabel(st.sel, r), ...big }, st.layout, { code: st.code ?? undefined }));
                 else {
                     if (!ids.has(key(r) + st.layout)) ids.set(key(r) + st.layout, reqId());
                     const lab = await api.issue(st.sel, r.id, st.layout, needsReprint(r) ? why : null, ids.get(key(r) + st.layout));
-                    sheet.append(renderLabel({ ...lab, ...big }, st.layout));
+                    sheet.append(renderLabel({ ...lab, ...big }, st.layout, { code: st.code ?? undefined }));
                 }
                 n++;
             }
@@ -183,7 +220,7 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
     const pmsg = h('div', { class: 'msg', 'data-testid': 'll-pmsg', 'aria-live': 'polite' });
     const psay = (text, kind = '') => { pmsg.className = `msg ${kind}`; pmsg.textContent = text; };
     const clone = (rows) => rows.map((r) => ({ ...r }));
-    const dirty = () => !!pol.data && JSON.stringify(pol.draft.map((r) => [r.canView, r.canPrint, r.canManage, r.scanOpen])) !== JSON.stringify(pol.data.rows.map((r) => [r.canView, r.canPrint, r.canManage, r.scanOpen]));
+    const dirty = () => !!pol.data && JSON.stringify(pol.draft.map((r) => [r.canView, r.canPrint, r.canManage, r.scanOpen, !!r.canCreate])) !== JSON.stringify(pol.data.rows.map((r) => [r.canView, r.canPrint, r.canManage, r.scanOpen, !!r.canCreate]));
     async function loadPol() {
         pol.busy = true; pol.err = null; drawPol();
         try { pol.data = await api.policy(pol.type); pol.draft = clone(pol.data.rows ?? []); }
@@ -203,6 +240,7 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
             return h('div', { class: 'prole', 'data-testid': 'll-prole', 'data-role': r.role },
                 h('div', { class: 'rt' }, h('b', {}, r.name || r.role), pill(BASE_TR[r.base] ?? r.base, r.base === 'YES' ? 'ok' : r.base === 'NO' ? 'bad' : 'warn')),
                 chk('canView', 'Kütüphanede görür', 'll-pview'), chk('canPrint', 'Etiketini basar', 'll-pprint'), chk('canManage', r.role === 'ADMIN' ? 'Ayarı yönetir (Sistem yöneticisi her zaman)' : 'Ayarı yönetir', 'll-pmanage', r.role === 'ADMIN'),
+                pol.data?.hasCreate ? chk('canCreate', r.role === 'ADMIN' ? 'Nesne ekler / düzenler (Sistem yöneticisi her zaman)' : 'Nesne ekler / düzenler', 'll-pcreate', r.role === 'ADMIN') : null,
                 h('div', { class: 'mut', style: 'font-size:12px' }, 'Okutunca açılan'), sel,
                 h('div', { class: 'pv', 'data-testid': 'll-ppreview' }, `Okutunca: ${scanPreview(pol.type, r)}`),
                 h('div', { class: 'mut', style: 'font-size:11px', 'data-testid': 'll-pacts' }, acts.length ? `Yapabilecekleri (KMI yetkisi): ${acts.join(', ')}` : 'Bu türle ilgili özel KMI yetkisi yok; sayfada yalnız herkese açık işlemler'));
@@ -232,7 +270,7 @@ export async function renderLabelLibraryScreen(container, api, opts = {}) {
     }
     drawCats();
     labelsView.append(kpis, groups, listHost, msg, sheet);
-    root.append(h('style', {}, CSS), pageCss, head, intro, ...(manage.length ? [tabs] : []), labelsView, accessView);
+    root.append(h('style', {}, CSS), pageStyle, head, intro, ...(manage.length ? [tabs] : []), labelsView, accessView);
     drawTabs();
     if (tab === 'access') void loadPol();
     if (st.sel) await load(); else drawList();

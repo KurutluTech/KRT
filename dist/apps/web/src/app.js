@@ -248,6 +248,7 @@ import { renderMachineStationScreen } from './screens/MachineStationScreen.js';
 import { renderMachineLabelsScreen } from './screens/MachineLabelsScreen.js';
 import { renderLabelLibraryScreen } from './screens/LabelLibraryScreen.js';
 import { renderScanGateScreen } from './screens/ScanGateScreen.js';
+import { renderItemCardScreen } from './screens/ItemCardScreen.js';
 import { scanGate } from '../../../packages/domain/src/labelLibrary.js';
 import { createLabelLibraryApi } from './labelLibraryApi.js';
 import { NAV_TREE, NAV_ITEM_BY_PATH, breadcrumbOf, trTitle, NAV_STATE_KEY, iconSvg, isOperatorOnly, nextNavState, readNavState, simpleNav, visibleNav, visibleGates, gateOfPath, gateOfWorkspace } from './nav.js';
@@ -615,7 +616,9 @@ export const ROUTES = [
     // r47: tezgâhın sabit QR / NFC etiketinin açtığı sayfa (?kod=103)
     { path: '/tezgah', label: 'Tezgâh sayfası', group: 'Saha', inMenu: false, needs: ['kod'], render: (el, c, s, q) => renderMachineStationScreen(el, createStationApi(c, s), { code: q.get('kod'), via: q.get('okut'), open: q.get('ac') }) },
     // r76: QR ve Etiket Kütüphanesi — bütün QR/barkod türleri tek yerde (?tur=MACHINE ile doğrudan tezgâhlar açılır)
-    { path: '/etiket-kutuphanesi', label: 'QR / Barkod Kütüphanesi', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderLabelLibraryScreen(el, createLabelLibraryApi(c, s), { type: q.get('tur'), only: q.get('sadece'), tab: q.get('bolum'), ptype: q.get('ayar') }) },
+    { path: '/etiket-kutuphanesi', label: 'QR / Barkod Kütüphanesi', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderLabelLibraryScreen(el, createLabelLibraryApi(c, s), { type: q.get('tur'), only: q.get('sadece'), tab: q.get('bolum'), ptype: q.get('ayar'), q: q.get('q') }) },
+    // r77: serbest nesne kartı (okutunca açılır). Rolü olan herkes görür; düzenleme sunucuda izinle.
+    { path: '/nesne-etiketi', label: 'Nesne kartı', group: 'Saha', inMenu: false, needs: ['kod'], render: (el, c, s, q) => renderItemCardScreen(el, createLabelLibraryApi(c, s), { code: q.get('kod') }) },
     // r76: telefon kamerası / NFC ile okutulan etiket önce buradan geçer (rolün okutma ayarı). Yetki vermez.
     { path: '/okut-ac', label: 'Okutulan etiket', group: 'Saha', inMenu: false, needs: ['p'], render: (el, c, s, q) => renderScanGateScreen(el, createLabelLibraryApi(c, s), { raw: q.get('p'), via: q.get('k') }) },
     { path: '/etiket-tezgahlar', label: 'Tezgâh QR etiketleri', group: 'Saha', inMenu: false, render: (el, c, s) => renderMachineLabelsScreen(el, { listMachines: () => c.select('machines', { columns: 'id,code,name', filters: { archived_at: 'is.null', is_pilot: 'is.false' }, order: 'code.asc' }, s), issue: (id, why, req) => createLabelApi(c, s).issue('MACHINE', id, 'A4_SHEET', why, req) }) },
@@ -1155,7 +1158,8 @@ export async function startApp(root, opts = {}) {
                         const tx = h('span', {}, f.label, h('small', {}, [FUNCTION_STATE_TR[f.state], f.pkg ?? null, liveLabelTr(functionMaturity(f))].filter(Boolean).join(' · ')));
                         return f.link ? h('a', { href: f.link, class: 'nfi', 'data-testid': 'app-nav-function', 'data-state': f.state }, dot, tx) : h('div', { class: 'nfi off', 'data-testid': 'app-nav-function', 'data-state': f.state, title: f.note ?? '' }, dot, tx);
                     })) : null;
-                    return h('section', { class: 'nsec', 'data-testid': 'app-nav-section', 'data-ws': sct.id, 'data-open': String(open) }, h('div', { class: 'nsh' }, head, toggle), ...(open ? rows : []), fnList);
+                    const dup = secs.length === 1 && !dh && String(sct.title ?? '').trim().toLocaleUpperCase('tr-TR') === String(sel?.title ?? '').trim().toLocaleUpperCase('tr-TR'); // r77: kapı başlığı bölümde ikinci kez yazılmaz
+                    return h('section', { class: 'nsec', 'data-testid': 'app-nav-section', 'data-ws': sct.id, 'data-open': String(open) }, dup ? null : h('div', { class: 'nsh' }, head, toggle), ...(open ? rows : []), fnList);
                 };
                 const panel = h('div', { class: 'kmi-panel', 'data-testid': 'app-nav-panel', 'data-ws': sel?.id ?? '', 'data-gate': sel?.id ?? '' }, h('div', { class: 'ph', 'data-testid': 'app-nav-panel-title' }, sel?.title ?? ''), ...secs.map(sectionEl));
                 host.replaceChildren(rail, panel);

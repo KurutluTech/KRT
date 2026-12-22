@@ -8,6 +8,7 @@ import { errorText } from '../errorText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createTicketParts } from '../spareStore.js';
 import { createTicketSheet } from '../ticketSheet.js';
+import { createFaultForm, FORM_KINDS } from '../faultForm.js';
 import { createMachineTimeline } from '../machineTimeline.js';
 import { KINDS, canOpenPassport, isKind, objectHref } from '../passport/registry.js';
 import { passportHeader, PASSPORT_HEADER_CSS } from '../passport/passportHeader.js';
@@ -37,6 +38,19 @@ const CSS = DS_CSS + PASSPORT_HEADER_CSS + `
 .kd textarea{min-height:70px;font-size:16px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;padding:8px;box-sizing:border-box;width:100%}
 .kd .pp-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}`;
 const SOURCE_TR = { AUDIT: 'Denetim kaydı', STATE: 'Durum kaydı', WORK_ORDER: 'İş emri kaydı', TASK: 'Görev kaydı', QUALITY: 'Kalite kaydı', TOOL: 'Takım kaydı', STOCK: 'Stok kaydı', OTHER: 'Kayıt' };
+/** r77: görev açarken önerilen rol; bakım kaydında bakım. Kişi değiştirebilir. */
+export function defaultTaskRole(kind) { return kind === 'MAINTENANCE_TICKET' || kind === 'MACHINE' ? 'MAINTENANCE' : 'QUALITY'; }
+/** r77: iş bitmiş bakım kaydında eksik kalanlar (uydurma yok, yalnız eksik olduğu söylenir). */
+export function ticketGaps(status, sheet) {
+    if (!['RETURNED_TO_SERVICE', 'CLOSED'].includes(status) || !sheet)
+        return [];
+    const gaps = [];
+    if (!sheet.assignee)
+        gaps.push('teknisyen atanmadı');
+    if (!(Number(sheet.impact?.minutes) > 0))
+        gaps.push('duruş süresi kayıtlı değil');
+    return gaps;
+}
 export async function renderObjectPassportScreen(container, api, state, ctx) {
     const def = KINDS[state.kind];
     const now = () => (ctx.nowIso ? ctx.nowIso() : new Date().toISOString());
@@ -68,10 +82,11 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
     const tabs = h('div', { class: 'tabs', role: 'tablist' }, ...def.tabs.map((t) => h('button', { type: 'button', role: 'tab', class: t.key === tabKey ? 'on' : '', 'aria-selected': String(t.key === tabKey), 'data-testid': `pp-tab-${t.key}`, onClick: () => go({ tab: t.key }) }, t.label)));
     const body = h('div', { 'data-testid': 'pp-body', style: 'display:flex;flex-direction:column;gap:12px' });
     const actions = actionsPanel();
+    const ticketTop = state.kind === 'MAINTENANCE_TICKET' && !ctx.embed ? ticketTopPanel() : null; // r77: form düğmesi ve eksik bilgi kaydın üstünde
     if (ctx.embed)
         shell(h('div', { class: `pp-cols${ctx.embed === 'actions' && actions ? ' has-actions' : ''}` }, ctx.embed === 'actions' ? actions : body));
     else
-        shell(h('div', { class: 'head' }, h('a', { class: 'btn ghost', href: '#/ara', 'data-testid': 'pp-search' }, '← Arama'), ['MACHINE', 'PRODUCT', 'PERSONNEL', 'CUSTOMER'].includes(state.kind) ? h('a', { class: 'btn ghost', href: `#/pasaport-calisma?tur=${state.kind}&id=${state.id}`, 'data-testid': 'pp-card-link' }, 'Dijital kart: belgeler, fotoğraf, veri') : null), head, tabs, h('div', { class: `pp-cols${actions ? ' has-actions' : ''}` }, body, actions));
+        shell(h('div', { class: 'head' }, h('a', { class: 'btn ghost', href: '#/ara', 'data-testid': 'pp-search' }, '← Arama'), ['MACHINE', 'PRODUCT', 'PERSONNEL', 'CUSTOMER'].includes(state.kind) ? h('a', { class: 'btn ghost', href: `#/pasaport-calisma?tur=${state.kind}&id=${state.id}`, 'data-testid': 'pp-card-link' }, 'Dijital kart: belgeler, fotoğraf, veri') : null), head, ticketTop, tabs, h('div', { class: `pp-cols${actions ? ' has-actions' : ''}` }, body, actions));
     if (ctx.embed === 'actions')
         return;
     if (state.kind === 'MAINTENANCE_TICKET' && tabKey === 'genel' && api.photos)
@@ -233,6 +248,29 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         void draw();
         return box;
     }
+    function ticketTopPanel() {
+        const gap = h('div', { class: 'banner warn', 'data-testid': 'pp-ticket-gaps', hidden: 'hidden' });
+        if (api.ticketSheet)
+            void (async () => { try {
+                const g = ticketGaps(cardData.statusCode, await api.ticketSheet(state.id));
+                if (g.length) {
+                    gap.textContent = `Kayıt kapanmış ama eksik: ${g.join(', ')}. Teknisyeni aşağıdaki “Bakım iş emri” bölümünden atayın; FR 05.02 formunda tamir eden ve duruş süresi bu yüzden boş çıkar.`;
+                    gap.hidden = false;
+                }
+            }
+            catch { /* okunamazsa uyarı gösterilmez; bölümün kendisi hatayı yazar */ } })();
+        const canForm = !!api.faultForm && FORM_KINDS.includes(cardData.ticketKind);
+        if (!canForm)
+            return h('div', { 'data-testid': 'pp-ticket-top' }, gap);
+        const host = h('div', { 'data-testid': 'pp-fform-host' });
+        const open = h('button', { type: 'button', class: 'primary', 'data-testid': 'pp-fform-open', onClick: () => {
+                if (!host.childElementCount)
+                    host.append(createFaultForm({ api, ticketId: state.id }).el);
+                open.hidden = true;
+                host.scrollIntoView?.({ block: 'nearest' });
+            } }, 'FR 05.02 formunu aç: doldur, yazdır ve kayda sakla');
+        return h('div', { class: 'panel', 'data-testid': 'pp-ticket-top', style: 'display:flex;flex-direction:column;gap:8px' }, gap, h('h2', {}, 'FR 05.02 Arıza Bildirim ve Takip Formu'), open, host);
+    }
     function actionsPanel() {
         const items = [];
         const note = (txt) => h('div', { class: 'mut', style: 'margin-top:8px' }, txt);
@@ -256,11 +294,11 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         if (def.taskSource) {
             const title = h('input', { placeholder: 'Görev başlığı (en az 3 karakter)', 'data-testid': 'pp-task-title' });
             const desc = h('textarea', { placeholder: 'Açıklama', 'data-testid': 'pp-task-desc' });
-            const role = h('select', { 'data-testid': 'pp-task-role', 'aria-label': 'Atanacak rol' }, ...['QUALITY', 'MAINTENANCE', 'OPERATOR', 'MANAGEMENT', 'PURCHASING', 'SHIPPING', 'ACCOUNTING', 'CAM'].map((r) => h('option', { value: r }, r)));
+            const role = h('select', { 'data-testid': 'pp-task-role', 'aria-label': 'Atanacak rol' }, ...['QUALITY', 'MAINTENANCE', 'OPERATOR', 'MANAGEMENT', 'PURCHASING', 'SHIPPING', 'ACCOUNTING', 'CAM'].map((r) => h('option', { value: r, ...(r === defaultTaskRole(state.kind) ? { selected: 'selected' } : {}) }, r)));
             items.push(h('div', {}, h('h2', {}, 'Görev / aksiyon aç'), h('div', { class: 'pp-form' }, title, desc, role, h('button', { type: 'button', class: 'primary', 'data-testid': 'pp-task-create', onClick: run(() => api.createTask(state.kind, state.id, { title: title.value, description: desc.value, role: role.value, requestId: taskRequestId }), 'Görev açıldı; zaman çizelgesine işlendi.') }, 'Görev aç'))));
         }
         else
-            items.push(note(`Görev bağlama: ${def.tr} için görev kaynağı tanımlı değil (görevler iş emri, sipariş, NCR, kalite HOLD, bakım kaydı, satınalma talebi ve sevkiyata bağlanır) — BLOCKED.`));
+            items.push(note('Bu kayıt türüne görev bağlanamaz. Görevler iş emri, sipariş, uygunsuzluk, kalite bekletme, bakım kaydı, satınalma talebi ve sevkiyattan açılır.'));
         if (state.kind === 'MACHINE') {
             const reason = h('textarea', { placeholder: 'Arıza / durum nedeni', 'data-testid': 'pp-fault-reason' });
             const sev = h('select', { 'data-testid': 'pp-fault-sev', 'aria-label': 'Önem' }, ...['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((s) => h('option', { value: s, selected: s === 'MEDIUM' }, s)));
@@ -280,7 +318,6 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         }
         if (def.docEntity)
             items.push(h('div', {}, h('h2', {}, 'Belge'), h('a', { class: 'btn ghost', href: `#/dokumanlar?tip=${def.docEntity}&id=${encodeURIComponent(state.id)}`, 'data-testid': 'pp-doc-add' }, 'Belge ekle / incele')));
-        items.push(note('Serbest not alanı: bu veritabanında nesne notu tablosu yok (BLOCKED, migration taslağı sahip onayı bekler). Not yerine görev açılabilir.'));
         if (!items.length)
             return null;
         return h('div', { class: 'panel', 'data-testid': 'pp-actions', style: 'align-self:start' }, h('h2', {}, 'Yetkili işlemler'), banner, ...items);

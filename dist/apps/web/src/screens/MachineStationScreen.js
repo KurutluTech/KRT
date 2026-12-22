@@ -13,7 +13,7 @@ import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { createTicketParts, stockPill } from '../spareStore.js';
 import { createTicketSheet } from '../ticketSheet.js';
-import { createFaultForm } from '../faultForm.js';
+import { createFaultForm, FORM_KINDS } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
 import { createMachineTimeline } from '../machineTimeline.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
@@ -121,9 +121,9 @@ export async function renderMachineStationScreen(container, api, opts) {
         return el;
     }
     function formFold(t) {
-        if (t.kind !== 'FAULT')
+        if (!FORM_KINDS.includes(t.kind))
             return null;
-        const el = h('details', { 'data-testid': 'st-fform' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Arıza formu (FR 05.02): doldur, yazdır'));
+        const el = h('details', { 'data-testid': 'st-fform' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'FR 05.02 formu: doldur, yazdır ve kayda sakla'));
         lazy(el, async () => { el.append(createFaultForm({ api, ticketId: t.id }).el); });
         return el;
     }

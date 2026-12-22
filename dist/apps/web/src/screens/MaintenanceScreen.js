@@ -17,7 +17,7 @@ import { createCoolantOverview } from '../routineCare.js';
 import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
 import { createCalibrationPanel, createTicketSheet } from '../ticketSheet.js';
-import { createFaultForm } from '../faultForm.js';
+import { createFaultForm, FORM_KINDS } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
 import { createOutsideWork, outsideSummary } from '../outsideWork.js';
 import { createGroupFaultPanel } from '../groupFaults.js';
@@ -170,11 +170,11 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             d.append(createTicketParts({ api: deps.spares, ticketId: t.id }).el); });
         return d;
     }
-    /** r75 · FR 05.02 arıza formu: kapalı gelir, açılınca okunur. Yalnız arıza kayıtlarında. */
+    /** r75 · FR 05.02 formu: kapalı gelir, açılınca okunur. r77: arıza ve planlı bakım kayıtlarında. */
     function formFold(t) {
-        if (t.kind !== 'FAULT')
+        if (!FORM_KINDS.includes(t.kind))
             return null;
-        const d = h('details', { 'data-testid': 'ticket-fform', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Arıza formu (FR 05.02): doldur, yazdır'));
+        const d = h('details', { 'data-testid': 'ticket-fform', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'FR 05.02 formu: doldur, yazdır ve kayda sakla'));
         d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
             d.append(createFaultForm({ api: deps.sheets, ticketId: t.id }).el); });
         return d;

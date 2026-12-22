@@ -249,7 +249,7 @@ export const DETAIL_CRUMBS = {
     '/musteriler-liste': { ws: 'order', page: 'Müşteriler (liste)' }, '/personel-liste': { ws: 'hr', page: 'Personel yönetimi (liste)' }, '/urun-liste': { ws: 'cam', page: 'Ürün Master listesi' },
     '/varlik': { ws: 'prod', page: 'Varlık pasaportu' }, '/ara': { ws: '', page: 'Arama' }, '/nesne': { ws: '', page: 'Nesne pasaportu' },
     '/muhasebe': { ws: 'fin', page: 'Muhasebe / Fatura (kalem)' }, '/tedarikci-fatura': { ws: 'buy', page: 'Tedarikçi Faturası' },
-    '/etiket': { ws: 'wh', page: 'Etiket' }, '/okut-ac': { ws: 'qr', page: 'Okutulan etiket' }, '/malzeme': { ws: 'wh', page: 'Hammadde / BOM' }, '/takim-hazirlik': { ws: 'tool', page: 'Takım Hazırlığı' },
+    '/etiket': { ws: 'wh', page: 'Etiket' }, '/okut-ac': { ws: 'qr', page: 'Okutulan etiket' }, '/nesne-etiketi': { ws: 'qr', page: 'Nesne kartı' }, '/malzeme': { ws: 'wh', page: 'Hammadde / BOM' }, '/takim-hazirlik': { ws: 'tool', page: 'Takım Hazırlığı' },
 };
 export function breadcrumbOf(path) {
     if (path === '/')

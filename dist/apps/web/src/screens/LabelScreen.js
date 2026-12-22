@@ -6,6 +6,7 @@ import { encodeQr, qrToSvg } from '../../../../packages/ui/src/qr.js';
 import { encodeCode128B, code128ToSvg } from '../../../../packages/ui/src/code128.js';
 import { scanUrl } from '../../../../packages/domain/src/stationLink.js';
 import { LABEL_LAYOUTS } from '../../../../packages/domain/src/labels.js';
+import { PTOUCH, defaultPtouchCode, isPtouch } from '../../../../packages/domain/src/labelLibrary.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { LABEL_FILE_CSS, labelFilePanel } from '../labelFile.js';
 function errorText(err) {
@@ -15,6 +16,10 @@ const LAYOUT_TR = {
     THERMAL_62x40: 'Etiket yazıcısı 62×40 mm',
     A4_SHEET: 'A4 yazıcı (99×57 mm etiket)',
     TABLET: 'Tablet / ekran önizleme',
+    DYMO_54x101: 'DYMO LabelWriter 54×101 mm',
+    PTOUCH_24: 'Brother PT-P750W · 24 mm bant',
+    PTOUCH_18: 'Brother PT-P750W · 18 mm bant',
+    PTOUCH_12: 'Brother PT-P750W · 12 mm bant',
 };
 const LAYOUT_BOX = {
     THERMAL_62x40: { w: '62mm', h: '40mm', qr: 22 },
@@ -36,7 +41,48 @@ function svgNode(svg, testid) {
 }
 // r67: kalite bloğu etiketi. Siyah-beyaz yazıcıda da seçilsin diye renk değil kalın çerçeve ve yazı kullanılır; neden metni iki satırda kesilir (tamamı KMI'de).
 const HOLD_BAND = ['BEKLETMEDE', 'KULLANMAYIN'];
-export function renderLabel(label, layout) {
+// r77 · QR'ın sessiz kenarı 2 modül (dar bantta modül büyük kalsın; telefon kamerası okur).
+function qrTight(text, mm, ecc) {
+    const q = encodeQr(text, ecc), b = 2, dim = q.size + b * 2;
+    let d = '';
+    q.modules.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + b},${y + b}h1v1h-1z`; }));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${mm}mm" height="${mm}mm" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+const LINE = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+const valueOf = (label, i) => (label.fields?.[i]?.[1] ?? '');
+/** r77 · DYMO LabelWriter 450, 54×101 mm (yatay): solda 46 mm QR, sağda KURUTLU · KMI, kod, alanlar, barkod. */
+function dymoLabel(label) {
+    return h('div', { class: 'kmi-label', 'data-testid': 'label-card', 'data-layout': 'DYMO_54x101', style: 'width:101mm;height:54mm;max-width:100%;box-sizing:border-box;border:1px dashed #999;padding:2.5mm;display:flex;gap:3mm;align-items:center;font-family:sans-serif;overflow:hidden;background:white;color:black' },
+        svgNode(qrTight(scanUrl(label.qrPayload), 46, 'Q'), 'label-qr'),
+        h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:1mm;font-size:9pt;line-height:1.2' },
+            h('div', { 'data-testid': 'label-brand', style: 'font-weight:800;letter-spacing:.06em;font-size:9pt' }, 'KURUTLU · KMI'),
+            h('div', { 'data-testid': 'label-code', style: 'font-weight:bold;font-size:15pt' }, label.labelCode),
+            ...label.fields.slice(0, 4).map(([k, v], i) => h('div', { 'data-testid': 'label-field', style: `${LINE};${i === 1 ? 'font-weight:bold;font-size:11pt' : ''}` }, `${k}: ${v}`)),
+            label.printNo > 1 ? h('div', { 'data-testid': 'label-reprint-mark', style: 'font-weight:bold' }, `TEKRAR BASKI #${label.printNo}`) : null,
+            svgNode(code128ToSvg(encodeCode128B(label.labelCode), 0.3, 7), 'label-barcode')));
+}
+/** r77 · Brother PT-P750W bant etiketi. Yükseklik = bant genişliği, boy sabit. code: 'QR' ya da 'BARKOD' (etiket kodu, Code128).
+ *  12 mm bantta QR yalnız etiket kodunu taşır (adres sığmaz): KMI içinden okutulur. */
+function ptouchLabel(label, layout, code) {
+    const p = PTOUCH[layout], printable = { 24: 18, 18: 15, 12: 10 }[p.tape], pad = (p.tape - printable) / 2;
+    const fs = { 24: 9, 18: 7.5, 12: 6.5 }[p.tape];
+    const qr = code === 'QR';
+    const mark = qr ? svgNode(qrTight(p.tape === 12 ? label.labelCode : scanUrl(label.qrPayload), p.qr, p.tape === 12 ? 'M' : 'L'), 'label-qr')
+        : h('div', { style: 'flex:none;text-align:center' }, svgNode(code128ToSvg(encodeCode128B(label.labelCode), p.tape === 12 ? 0.254 : 0.282, p.bar), 'label-barcode'));
+    const name = valueOf(label, 1) || valueOf(label, 0);
+    return h('div', { class: 'kmi-label', 'data-testid': 'label-card', 'data-layout': layout, 'data-code': qr ? 'QR' : 'BARKOD', style: `width:${p.len}mm;height:${p.tape}mm;max-width:100%;box-sizing:border-box;border:1px dashed #999;padding:${pad}mm 1.5mm;display:flex;gap:1.5mm;align-items:center;font-family:sans-serif;overflow:hidden;background:white;color:black` },
+        mark,
+        h('div', { style: `flex:1;min-width:0;font-size:${fs}pt;line-height:1.1;display:flex;flex-direction:column;justify-content:center` },
+            h('div', { 'data-testid': 'label-code', style: `font-weight:bold;${LINE}` }, label.labelCode),
+            name ? h('div', { 'data-testid': 'label-field', style: LINE }, name) : null,
+            p.tape >= 18 && valueOf(label, 0) && name !== valueOf(label, 0) ? h('div', { 'data-testid': 'label-field', style: LINE }, valueOf(label, 0)) : null,
+            label.printNo > 1 ? h('div', { 'data-testid': 'label-reprint-mark', style: 'font-weight:bold' }, `#${label.printNo}`) : null));
+}
+export function renderLabel(label, layout, opts = {}) {
+    if (layout === 'DYMO_54x101')
+        return dymoLabel(label);
+    if (isPtouch(layout))
+        return ptouchLabel(label, layout, opts.code ?? defaultPtouchCode(layout));
     const box = LAYOUT_BOX[layout], hold = label.entityType === 'HOLD', small = hold && layout === 'THERMAL_62x40';
     return h('div', {
         class: 'kmi-label',
@@ -75,7 +121,7 @@ export async function renderLabelScreen(container, entity, api, state) {
             await renderLabelScreen(container, entity, api, { layout: chosen, label: state?.label, banner: { kind: 'error', text: errorText(err) } });
         }
     }
-    const screen = h('div', { class: 'label-screen', style: 'max-width:100%;padding:0 16px;box-sizing:border-box' }, h('style', {}, LABEL_FILE_CSS + PRINT_CSS + (layout === 'THERMAL_62x40' ? '\n@page { size: 62mm 40mm; margin: 0; }' : '\n@page { size: A4; margin: 10mm; }')), h('div', { class: 'label-controls' }, h('h1', { 'data-testid': 'label-heading' }, `Etiket — ${entity.title}`), h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, layoutSelect, history.length > 0 ? reasonInput : null, h('button', { type: 'button', 'data-testid': 'label-issue-btn', onClick: () => void handlePrint() }, history.length > 0 ? 'Tekrar Bas (yetkili)' : 'Etiket Oluştur'), state?.label ? h('button', { type: 'button', 'data-testid': 'label-print-btn', onClick: () => window.print() }, 'Yazdır') : null)), state?.banner ? h('div', { 'data-testid': 'label-banner', 'data-kind': state.banner.kind }, state.banner.text) : null, state?.label ? renderLabel(state.label, layout) : null, loadError
+    const screen = h('div', { class: 'label-screen', style: 'max-width:100%;padding:0 16px;box-sizing:border-box' }, h('style', {}, LABEL_FILE_CSS + PRINT_CSS + (layout === 'THERMAL_62x40' ? '\n@page { size: 62mm 40mm; margin: 0; }' : layout === 'DYMO_54x101' ? '\n@page { size: 101mm 54mm; margin: 0; }' : isPtouch(layout) ? `\n@page { size: ${PTOUCH[layout].len}mm ${PTOUCH[layout].tape}mm; margin: 0; }` : '\n@page { size: A4; margin: 10mm; }')), h('div', { class: 'label-controls' }, h('h1', { 'data-testid': 'label-heading' }, `Etiket — ${entity.title}`), h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, layoutSelect, history.length > 0 ? reasonInput : null, h('button', { type: 'button', 'data-testid': 'label-issue-btn', onClick: () => void handlePrint() }, history.length > 0 ? 'Tekrar Bas (yetkili)' : 'Etiket Oluştur'), state?.label ? h('button', { type: 'button', 'data-testid': 'label-print-btn', onClick: () => window.print() }, 'Yazdır') : null)), state?.banner ? h('div', { 'data-testid': 'label-banner', 'data-kind': state.banner.kind }, state.banner.text) : null, state?.label ? renderLabel(state.label, layout) : null, loadError
         ? h('div', { 'data-testid': 'label-load-error' }, `Yüklenemedi: ${loadError}`)
         : labelFilePanel({ file, api, onVoid: (p) => renderLabelScreen(container, entity, api, { layout: layoutSelect.value, label: state?.label?.printId === p.id ? null : state?.label, banner: { kind: 'info', text: `Baskı ${p.printNo} iptal edildi. Etiketi sökün ya da imha edin; yenisi gerekirse neden yazıp tekrar basın.` } }) }));
     mount(container, screen);

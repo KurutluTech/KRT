@@ -2,9 +2,9 @@
 // Yalnız gösterir; kimin ne göreceğine ve iptal yetkisine sunucu karar verir (label_file, label_void, label_scan_state, scan_recent).
 import { h } from '../../../packages/ui/src/h.js';
 import { errorText } from './errorText.js';
-export const LAYOUT_TR = { THERMAL_62x40: 'Etiket yazıcısı', A4_SHEET: 'A4', TABLET: 'Ekran' };
+export const LAYOUT_TR = { THERMAL_62x40: 'Etiket yazıcısı', A4_SHEET: 'A4', TABLET: 'Ekran', DYMO_54x101: 'DYMO 54×101', PTOUCH_24: 'P-touch 24 mm', PTOUCH_18: 'P-touch 18 mm', PTOUCH_12: 'P-touch 12 mm' };
 export const SOURCE_TR = { CAMERA: 'kamera', SCANNER: 'okuyucu', MANUAL: 'elle', NFC: 'NFC' };
-export const TYPE_TR = { OP: 'Operasyon', WO: 'İş emri', LOT: 'Stok lotu', TOOL: 'Takım', MACHINE: 'Makine', SHIP: 'Sevkiyat', PO: 'Satınalma siparişi', ASSET: 'Varlık', HOLD: 'Kalite bloğu' };
+export const TYPE_TR = { OP: 'Operasyon', WO: 'İş emri', LOT: 'Stok lotu', TOOL: 'Takım', MACHINE: 'Makine', SHIP: 'Sevkiyat', PO: 'Satınalma siparişi', ASSET: 'Varlık', HOLD: 'Kalite bloğu', PERSON: 'Personel kartı', ITEM: 'Serbest nesne' };
 const RES_TR = { RESOLVED: 'bulundu', NOT_FOUND: 'bulunamadı', LEGACY_UNRESOLVED: 'tanınmayan kod' };
 export const when = (t) => { const d = new Date(t ?? NaN); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 
