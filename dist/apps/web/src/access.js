@@ -79,6 +79,8 @@ export const OPEN_RULES = {
     '/teslimat-takip': { roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTING', 'PURCHASING', 'SHIPPING', 'QUALITY'] },
     '/paketleme': { any: ['SHIPMENT_MANAGE', 'SHIPPING_READINESS_RECORD', 'WAREHOUSE_RECORD', 'MANAGEMENT_VIEW'] },
     // r51 bakım deposu: sunucu (spare_overview) yalnız-operatöre kapalıdır; yazma MAINTENANCE_TEST_RELEASE ister.
+    // r76 QR / Barkod Kütüphanesi (/etiket-kutuphanesi) ve okut-aç adımı (/okut-ac) kurala bağlı DEĞİL: oturumu olan herkes açar;
+    // hangi türü göreceğine, basacağına, ayarı yöneteceğine sunucu (label_scan_policy + nesne görünürlüğü) karar verir.
     '/bakim-depo': { any: ['MAINTENANCE_TEST_RELEASE', 'PURCHASE_ORDER_MANAGE', 'WAREHOUSE_RECORD'], roles: ['ADMIN', 'MANAGEMENT', 'MAINTENANCE'] },
     // r58 teklif fiyatı ticari veridir: sunucu (supplier_rfq_overview) aynı dört rolü ayrıca denetler.
     '/tedarikci-teklif': { roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTING', 'PURCHASING'] },
@@ -102,7 +104,7 @@ export function withServerDecisions(base, rows) {
     return { ...base, viewGranted: granted, viewDenied: denied, matrixLoaded: true };
 }
 /** r47 (Ender, 19.12.2026): yalnız BAKIM rolü olan kişi şimdilik yalnız bakım ekranlarını görür. Kamera kendi kuralıyla (Ender'in vereceği izin) açılır. Yalnız gezinme; yetkiyi sunucu verir. */
-export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/bakim-depo', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/bildirimler', '/kameralar', '/akademi'];
+export const MAINTENANCE_ONLY_PATHS = ['/', '/bakim', '/bakim-depo', '/tezgah', '/tara', '/gorevler', '/makineler', '/kart', '/nesne', '/varlik', '/etiket', '/etiket-tezgahlar', '/etiket-kutuphanesi', '/okut-ac', '/bildirimler', '/kameralar', '/akademi'];
 export const isMaintenanceOnly = (a) => !a?.owner && (a?.roles ?? []).length > 0 && a.roles.every((r) => r === 'MAINTENANCE');
 export function canOpen(path, a) {
     if (isMaintenanceOnly(a) && !MAINTENANCE_ONLY_PATHS.includes(path))

@@ -246,6 +246,10 @@ import { createStationApi, jobApi, noteApi, photoApi, spareApi, ticketApi } from
 import { renderSpareDepotScreen } from './screens/SpareDepotScreen.js';
 import { renderMachineStationScreen } from './screens/MachineStationScreen.js';
 import { renderMachineLabelsScreen } from './screens/MachineLabelsScreen.js';
+import { renderLabelLibraryScreen } from './screens/LabelLibraryScreen.js';
+import { renderScanGateScreen } from './screens/ScanGateScreen.js';
+import { scanGate } from '../../../packages/domain/src/labelLibrary.js';
+import { createLabelLibraryApi } from './labelLibraryApi.js';
 import { NAV_TREE, NAV_ITEM_BY_PATH, breadcrumbOf, trTitle, NAV_STATE_KEY, iconSvg, isOperatorOnly, nextNavState, readNavState, simpleNav, visibleNav, visibleGates, gateOfPath, gateOfWorkspace } from './nav.js';
 const NAV_TREE_FIRST = Object.fromEntries(NAV_TREE.map((g) => [g.id, g.items.find((i) => i.path !== '/')?.path ?? g.items[0].path]));
 const SESSION_KEY = 'kmi-next.session';
@@ -610,6 +614,10 @@ export const ROUTES = [
     },
     // r47: tezgâhın sabit QR / NFC etiketinin açtığı sayfa (?kod=103)
     { path: '/tezgah', label: 'Tezgâh sayfası', group: 'Saha', inMenu: false, needs: ['kod'], render: (el, c, s, q) => renderMachineStationScreen(el, createStationApi(c, s), { code: q.get('kod'), via: q.get('okut'), open: q.get('ac') }) },
+    // r76: QR ve Etiket Kütüphanesi — bütün QR/barkod türleri tek yerde (?tur=MACHINE ile doğrudan tezgâhlar açılır)
+    { path: '/etiket-kutuphanesi', label: 'QR / Barkod Kütüphanesi', group: 'Saha', inMenu: true, render: (el, c, s, q) => renderLabelLibraryScreen(el, createLabelLibraryApi(c, s), { type: q.get('tur'), only: q.get('sadece'), tab: q.get('bolum'), ptype: q.get('ayar') }) },
+    // r76: telefon kamerası / NFC ile okutulan etiket önce buradan geçer (rolün okutma ayarı). Yetki vermez.
+    { path: '/okut-ac', label: 'Okutulan etiket', group: 'Saha', inMenu: false, needs: ['p'], render: (el, c, s, q) => renderScanGateScreen(el, createLabelLibraryApi(c, s), { raw: q.get('p'), via: q.get('k') }) },
     { path: '/etiket-tezgahlar', label: 'Tezgâh QR etiketleri', group: 'Saha', inMenu: false, render: (el, c, s) => renderMachineLabelsScreen(el, { listMachines: () => c.select('machines', { columns: 'id,code,name', filters: { archived_at: 'is.null', is_pilot: 'is.false' }, order: 'code.asc' }, s), issue: (id, why, req) => createLabelApi(c, s).issue('MACHINE', id, 'A4_SHEET', why, req) }) },
     { path: '/malzeme', label: 'Hammadde / BOM', group: 'Diğer', inMenu: false, needs: ['is'], render: (el, c, s, q) => renderMaterialScreen(el, q.get('is') ?? '', createMaterialApi(c, s)) },
     {
@@ -677,7 +685,7 @@ export async function startApp(root, opts = {}) {
     document.addEventListener('pointerdown', (e) => { if (!e.isTrusted)
         return; const t0 = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => ux.record({ kind: 'INTERACTION_LATENCY', route: knownHash(), ms: performance.now() - t0 }))); }, { passive: true });
     // r47: telefon kamerası ya da NFC etiketi ?scan=… adresiyle açar → uygulama içi hedefe çevrilir (kimlik; yetki değil)
-    const scanned = scanTarget(location.search);
+    const scanned = scanGate(location.search); // r76: ayarı olan türler okut-aç adımından geçer (scanTarget aynı hedefi hesaplar)
     if (scanned)
         history.replaceState(null, '', `${location.pathname}${scanned.search}${scanned.hash}`);
     let session = loadSession();
@@ -1112,7 +1120,7 @@ export async function startApp(root, opts = {}) {
         let selectedGate = initialGate();
         const pickGate = (id, redraw) => { selectedGate = id; redraw(); };
         const gateIcon = (g) => icon(g.icon, 22);
-        const deptHomeId = (sct) => (sct.id === 'me' || sct.id === 'mine' || sct.id === 'fav' || sct.id === 'recent' || sct.id === 'pc' || !sct.items.some((x) => x.path !== '/') ? null : sct.id);
+        const deptHomeId = (sct) => (sct.id === 'me' || sct.id === 'mine' || sct.id === 'qr' || sct.id === 'fav' || sct.id === 'recent' || sct.id === 'pc' || !sct.items.some((x) => x.path !== '/') ? null : sct.id);
         const fillSide = (host) => {
             const draw = () => {
                 const gs = gatesNow();

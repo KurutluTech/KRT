@@ -152,6 +152,10 @@ export const NAV_TREE = [
             { path: '/maliyet', label: 'Maliyet Zekâsı', icon: 'chart' },
             { path: '/ekonomi', label: 'Ekonomi & Kararlar', icon: 'lock' },
         ] },
+    // r76 (Ender, 22.12.2026): QR / Barkod Kütüphanesi ana menüde kendi kapısında; kütüphane + erişim ve okutma ayarı aynı sayfada.
+    { id: 'qr', short: 'QR / Barkod', title: 'QR / BARKOD KÜTÜPHANESİ', icon: 'scan', items: [
+            { path: '/etiket-kutuphanesi', label: 'QR / Barkod Kütüphanesi', icon: 'scan' },
+        ] },
     { id: 'it', short: 'BT', title: 'BT & SİSTEM YÖNETİMİ', icon: 'chip', items: [
             { path: '/cihazlar', label: 'Entegrasyon Merkezi', icon: 'chip' },
             { path: '/ana-veri-aktarim', label: 'Ana Veri Aktarımı', icon: 'upload' },
@@ -174,6 +178,7 @@ export const GATES = [
     { id: 'flow', title: 'SİPARİŞTEN SEVKİYATA', short: 'Sipariş', icon: 'truck', workspaces: ['order', 'ship'] },
     { id: 'dept', title: 'DEPARTMANLAR', short: 'Departman', icon: 'factory', workspaces: ['prod', 'plan', 'cam', 'tool', 'qc', 'maint', 'wh', 'buy', 'fin', 'hr'] },
     { id: 'mgmt', title: 'YÖNETİM VE KURUMSAL ZEKÂ', short: 'Yönetim', icon: 'bolt', workspaces: ['intel', 'fin'] },
+    { id: 'qr', title: 'QR / BARKOD KÜTÜPHANESİ', short: 'QR / Barkod', icon: 'scan', workspaces: ['qr'] },
     { id: 'tools', title: 'ARAÇLAR VE SİSTEM', short: 'Sistem', icon: 'chip', workspaces: ['it'] },
 ];
 /** Gates reduced to what `visible` (already access-filtered workspaces) allows; empty gates vanish. `Ana Sayfa` is in "Benim", not in the Performance gate. */
@@ -244,7 +249,7 @@ export const DETAIL_CRUMBS = {
     '/musteriler-liste': { ws: 'order', page: 'Müşteriler (liste)' }, '/personel-liste': { ws: 'hr', page: 'Personel yönetimi (liste)' }, '/urun-liste': { ws: 'cam', page: 'Ürün Master listesi' },
     '/varlik': { ws: 'prod', page: 'Varlık pasaportu' }, '/ara': { ws: '', page: 'Arama' }, '/nesne': { ws: '', page: 'Nesne pasaportu' },
     '/muhasebe': { ws: 'fin', page: 'Muhasebe / Fatura (kalem)' }, '/tedarikci-fatura': { ws: 'buy', page: 'Tedarikçi Faturası' },
-    '/etiket': { ws: 'wh', page: 'Etiket' }, '/malzeme': { ws: 'wh', page: 'Hammadde / BOM' }, '/takim-hazirlik': { ws: 'tool', page: 'Takım Hazırlığı' },
+    '/etiket': { ws: 'wh', page: 'Etiket' }, '/okut-ac': { ws: 'qr', page: 'Okutulan etiket' }, '/malzeme': { ws: 'wh', page: 'Hammadde / BOM' }, '/takim-hazirlik': { ws: 'tool', page: 'Takım Hazırlığı' },
 };
 export function breadcrumbOf(path) {
     if (path === '/')

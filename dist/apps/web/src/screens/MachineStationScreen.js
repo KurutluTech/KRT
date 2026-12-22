@@ -296,7 +296,7 @@ export async function renderMachineStationScreen(container, api, opts) {
     }
     function labelPanel() {
         const host = h('div', {});
-        const el = panel('station-label', 'Etiket: QR ve NFC', false, h('a', { class: 'btn primary', 'data-testid': 'st-label', href: `#/etiket?tip=MACHINE&id=${d.machine.id}&baslik=${encodeURIComponent(`Tezgâh ${d.machine.code}`)}` }, 'QR etiketini bas'), ' ', h('a', { class: 'btn ghost', href: '#/etiket-tezgahlar', 'data-testid': 'st-label-all' }, 'Bütün tezgâhları bas'), host);
+        const el = panel('station-label', 'Etiket: QR ve NFC', false, h('a', { class: 'btn primary', 'data-testid': 'st-label', href: `#/etiket?tip=MACHINE&id=${d.machine.id}&baslik=${encodeURIComponent(`Tezgâh ${d.machine.code}`)}` }, 'QR etiketini bas'), ' ', h('a', { class: 'btn ghost', href: '#/etiket-tezgahlar', 'data-testid': 'st-label-all' }, 'Bütün tezgâhları bas'), ' ', h('a', { class: 'btn ghost', href: '#/etiket-kutuphanesi?tur=MACHINE', 'data-testid': 'st-label-lib' }, 'QR / Barkod Kütüphanesi'), host);
         lazy(el, async () => renderNfcPanel(host, { title: `Tezgâh ${d.machine.code}`, url: scanUrl(machinePayload(d.machine.code), globalThis.location, 'nfc') }));
         return el;
     }
