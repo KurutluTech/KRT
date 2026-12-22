@@ -13,6 +13,7 @@ import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
 import { createTicketParts, stockPill } from '../spareStore.js';
 import { createTicketSheet } from '../ticketSheet.js';
+import { createFaultForm } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
 import { createMachineTimeline } from '../machineTimeline.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
@@ -119,6 +120,13 @@ export async function renderMachineStationScreen(container, api, opts) {
         lazy(el, async () => { el.append(createTicketSheet({ api, ticketId: t.id }).el); });
         return el;
     }
+    function formFold(t) {
+        if (t.kind !== 'FAULT')
+            return null;
+        const el = h('details', { 'data-testid': 'st-fform' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Arıza formu (FR 05.02): doldur, yazdır'));
+        lazy(el, async () => { el.append(createFaultForm({ api, ticketId: t.id }).el); });
+        return el;
+    }
     function ticketRow(t) {
         const st = TICKET_TR[t.status] ?? [t.status, ''], sv = SEV_TR[t.severity] ?? [t.severity, ''];
         const acts = [];
@@ -139,7 +147,7 @@ export async function renderMachineStationScreen(container, api, opts) {
                     btn('st-fail', 'danger', 'Test KALDI', run(step(() => api.recordTestResult(t.id, 'FAIL', tn.value.trim())), 'Test kaldı; kayıt onarıma döndü.')));
             }
         }
-        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), partsFold(t), sheetFold(t), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
+        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), partsFold(t), sheetFold(t), formFold(t), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
     }
     function planRow(p) {
         const [tx, tone] = p.state === 'OVERDUE' ? ['Gecikti', 'bad'] : p.state === 'DUE_SOON' ? ['Yaklaştı', 'warn'] : ['Günü gelmedi', ''];

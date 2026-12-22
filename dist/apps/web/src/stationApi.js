@@ -51,6 +51,12 @@ export function ticketApi(client, session) {
         outsideClose: (id, version, status, result) => client.rpc('maintenance_outside_close', { p_id: id, p_version: version, p_status: status, p_result: result }, session),
         ticketSheet: (ticketId) => client.rpc('maintenance_ticket_sheet', { p_ticket: ticketId }, session),
         assignTicket: (ticketId, personnelId) => client.rpc('hr_maint_ticket_assign', { p_ticket: ticketId, p_personnel: personnelId, p_reason: 'Bakım ekranından atama' }, session),
+        // r75 · FR 05.02 arıza formu
+        faultForm: (ticketId) => client.rpc('maintenance_fault_form_get', { p_ticket: ticketId }, session),
+        faultFormSave: (ticketId, version, p) => client.rpc('maintenance_fault_form_save', { p_ticket: ticketId, p_version: version, p }, session),
+        faultFormApprove: (ticketId, version) => client.rpc('maintenance_fault_form_approve', { p_ticket: ticketId, p_version: version }, session),
+        faultFormPrint: (ticketId, formNo, base64) => client.rpc('maintenance_fault_form_print', { p_ticket: ticketId, p_form_no: formNo, p_content_base64: base64 }, session),
+        faultFormContent: (versionId) => client.rpc('maintenance_fault_form_content', { p_version: versionId }, session),
     };
 }
 /** Tezgâh çizelgesi (r52). */

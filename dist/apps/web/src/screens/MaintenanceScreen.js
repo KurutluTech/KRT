@@ -17,6 +17,7 @@ import { createCoolantOverview } from '../routineCare.js';
 import { createSpareSummary, createTicketParts } from '../spareStore.js';
 import { createMaintenanceReports } from '../maintenanceReports.js';
 import { createCalibrationPanel, createTicketSheet } from '../ticketSheet.js';
+import { createFaultForm } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
 import { createOutsideWork, outsideSummary } from '../outsideWork.js';
 import { createGroupFaultPanel } from '../groupFaults.js';
@@ -169,6 +170,15 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             d.append(createTicketParts({ api: deps.spares, ticketId: t.id }).el); });
         return d;
     }
+    /** r75 · FR 05.02 arıza formu: kapalı gelir, açılınca okunur. Yalnız arıza kayıtlarında. */
+    function formFold(t) {
+        if (t.kind !== 'FAULT')
+            return null;
+        const d = h('details', { 'data-testid': 'ticket-fform', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Arıza formu (FR 05.02): doldur, yazdır'));
+        d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
+            d.append(createFaultForm({ api: deps.sheets, ticketId: t.id }).el); });
+        return d;
+    }
     function sheetFold(t) {
         const d = h('details', { 'data-testid': 'ticket-sheet', style: 'flex-basis:100%' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700;font-size:13px' }, 'Teknisyen, dış servis ve onarım, üretime etki, etiket'));
         d.addEventListener('toggle', () => { if (d.open && d.childElementCount === 1)
@@ -283,7 +293,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                             h("span", { class: "mut grow", "data-testid": "ticket-reason" }, t.reason),
                             h("span", { class: "mut", "data-testid": "ticket-created", style: "font-size:12px" }, formatStamp(t.createdAt)),
                             h("a", { href: passportHref('MAINTENANCE_TICKET', t.id), "data-testid": "ticket-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none;font-size:12px" }, "Pasaport \u2192"),
-                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.sheets ? sheetFold(t) : null, deps.notes ? noteFold(t) : null, deps.spares ? partsFold(t) : null, deps.photos ? photoFold(t) : null));
+                            h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.sheets ? sheetFold(t) : null, deps.sheets?.faultForm ? formFold(t) : null, deps.notes ? noteFold(t) : null, deps.spares ? partsFold(t) : null, deps.photos ? photoFold(t) : null));
                     })));
     const machinesPanel = h('div', { class: 'panel mt-p', 'data-testid': 'machines-table' },
         h('div', { class: 'mt', 'data-testid': 'machines-tbody' }, machines.length === 0 ? h('div', { class: 'empty' }, 'Kayıtlı makine yok.') : null, ...machineOrder(machines).map(machineRow)));
