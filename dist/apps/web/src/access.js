@@ -16,8 +16,8 @@ export const OPEN_RULES = {
     '/tedarikci-fatura': { any: ['PURCHASE_ORDER_MANAGE', 'ACCOUNTING_MUTATION'], economics: true },
     '/ana-veri-aktarim': { any: ['MASTER_DATA_IMPORT'] },
     // r69 takma adlar: sunucu (entity_alias_can) her türü o kaydı yönetebilene açar.
-    // r71 Veri Kapısı: müşteri listesini müşteri, tedarikçi listesini satınalma yetkilisi alır (data_gate_*).
-    '/veri-kapisi': { any: ['CUSTOMER_MANAGE', 'PURCHASE_ORDER_MANAGE'] },
+    // r71 Veri Kapısı: müşteri listesini müşteri, tedarikçi listesini satınalma, ürün listesini ürün (r78), personel listesini personel yetkilisi (r78) alır (data_gate_*).
+    '/veri-kapisi': { any: ['CUSTOMER_MANAGE', 'PURCHASE_ORDER_MANAGE', 'BOM_RELEASE', 'PERSONNEL_MANAGE'] },
     '/takma-adlar': { any: ['CUSTOMER_MANAGE', 'BOM_RELEASE', 'PURCHASE_ORDER_MANAGE', 'TOOL_MASTER_CREATE', 'PERSONNEL_MANAGE'] },
     '/muhendislik': { any: ['BOM_RELEASE'] },
     '/cam-kokpiti': { any: ['BOM_RELEASE'] },

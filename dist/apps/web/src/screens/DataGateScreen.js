@@ -1,12 +1,19 @@
-// KMI r71 · Veri Kapısı (KMI-082.V6-01 / CP-10). Dosya → eşleme → denetim → başka bir yetkilinin onayı → kayıt. Onaysız satır kayda geçmez, var olan kayıt değişmez.
+// KMI r71, r78 · Veri Kapısı (KMI-082.V6-01 / CP-10). Dosya → eşleme → denetim → başka bir yetkilinin onayı → kayıt. Onaysız satır kayda geçmez, var olan kayıt değişmez.
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { humanError } from '../errorText.js';
-import { FIELDS, MAX_ROWS, buildRows, guessHeader, guessMapping, readGateFile } from '../dataGateFile.js';
-const KIND = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi' }, STATUS = { NEW: 'Yeni', EXISTS: 'Zaten var', DUPLICATE: 'Dosyada tekrar', ERROR: 'Hatalı' }, DECISION = { APPLIED: 'Kayda geçti', REJECTED: 'Reddedildi', UNDONE: 'Geri alındı' };
-const ISSUE = { CODE_MISSING: 'Kod yok', NAME_MISSING: 'Ad yok', TOO_LONG: 'Metin çok uzun', NAME_AMBIGUOUS: 'Bu ad birden çok kayda uyuyor', CODE_NAME_CONFLICT: 'Kod bir kaydı, ad başka bir kaydı gösteriyor', NAME_DIFFERS: 'Kod aynı, ad farklı yazılmış', CODE_DIFFERS: 'Ad aynı, kod farklı' };
+import { FIELDS, MAX_ROWS, buildRows, guessHeader, guessMapping, readGateFile, valueOf } from '../dataGateFile.js';
+const KIND = { CUSTOMER: 'Müşteri', SUPPLIER: 'Tedarikçi', PRODUCT: 'Ürün', PERSONNEL: 'Personel' }, STATUS = { NEW: 'Yeni', EXISTS: 'Zaten var', DUPLICATE: 'Dosyada tekrar', ERROR: 'Hatalı' }, DECISION = { APPLIED: 'Kayda geçti', REJECTED: 'Reddedildi', UNDONE: 'Geri alındı' };
+const ISSUE = { CODE_MISSING: 'Kod yok', NAME_MISSING: 'Ad yok', TOO_LONG: 'Metin çok uzun', NAME_AMBIGUOUS: 'Bu ad birden çok kayda uyuyor', CODE_NAME_CONFLICT: 'Kod bir kaydı, ad başka bir kaydı gösteriyor', NAME_DIFFERS: 'Kod aynı, ad farklı yazılmış', CODE_DIFFERS: 'Ad aynı, kod farklı',
+    CODE_AMBIGUOUS: 'Bu kod birden çok ürüne uyuyor', CUSTOMER_UNKNOWN: 'Müşteri tanınmadı; önce müşteriyi açın ya da takma adını bağlayın', CUSTOMER_PART_TAKEN: 'Bu müşteri parça numarası başka bir üründe', EMPLOYEE_NO_USED: 'Bu sicil daha önce başka bir kişiye verilmiş', DEPARTMENT_MISSING: 'Bölüm yok', DEPARTMENT_UNKNOWN: 'Bölüm tanınmadı', ROLE_MISSING: 'Görev yok', ROLE_UNKNOWN: 'Görev tanınmadı', ROLE_RESTRICTED: 'Yönetim ve sistem yöneticisi görevi dosyadan verilmez' };
+// Ürün ve kişide "kod" başka ad taşır; aynı neden o türün diliyle yazılır.
+const KIND_ISSUE = { PRODUCT: { CODE_DIFFERS: 'Bu ürün var, kod farklı yazılmış' }, PERSONNEL: { CODE_NAME_CONFLICT: 'Sicil bir kişiyi, ad başka bir kişiyi gösteriyor', NAME_DIFFERS: 'Sicil aynı, ad farklı yazılmış', CODE_DIFFERS: 'Ad aynı, sicil farklı ya da eksik' } };
+const issueText = (kind, issue) => KIND_ISSUE[kind]?.[issue] ?? ISSUE[issue];
+const HINT = { PRODUCT: 'Ürün koduyla tanınır. Müşteri yazılıysa KMI’de kayıtlı olmalı. Revizyon, reçete ve rota bu ekrandan açılmaz.',
+    PERSONNEL: 'Bölüm: Üretim, Ofis, Kalite, CAM, Bakım, Tesviye, Aşçı. Görev: Operatör, Kalite, Bakım, Satın alma, Muhasebe, Sevkiyat, CAM. Giriş hesabı açılmaz. Ücret sütunu gönderilmez.' };
+const OLDER = { MASTER: 'Ana veri', PERSONNEL: 'Personel', COST: 'Gider' };
 const REFUSAL = { 'FORBIDDEN: DATA_GATE': 'Bu listeyi içe alma yetkiniz yok.', FOUR_EYES_REQUIRED: 'Dosyayı siz yüklediniz; kayda geçmesini başka bir yetkili onaylamalı.', REASON_REQUIRED: 'Açıklama yazın (en az 5 karakter).', GATE_NO_SELECTION: 'En az bir satır seçin.',
     GATE_FILE_ALREADY: 'Bu dosyanın bu sekmesi daha önce yüklenmiş. Aşağıdaki listeden açın.', GATE_NO_ROWS: 'Dosyada okunacak satır bulunamadı.', GATE_TOO_MANY_ROWS: `Bir seferde en çok ${MAX_ROWS} satır alınır. Dosyayı bölün.`, GATE_ROWS_INVALID: 'Satırlar okunamadı. Dosyayı ve başlık satırını kontrol edin.', GATE_SOURCE_REQUIRED: 'Dosya bilgisi eksik. Dosyayı yeniden seçin.',
-    GATE_STATE_CHANGED: 'Bu satırlar için az önce karar verilmiş. Liste yenilendi.', GATE_WITHDRAWN: 'Bu dosya geri çekilmiş.', GATE_HAS_APPLIED: 'Kayda geçmiş satır var. Önce onları geri alın.', GATE_RECORD_CHANGED: 'Kayıt sonradan değiştirilmiş; geri alınamaz. Müşteri ya da tedarikçi ekranından yönetin.', GATE_IN_USE: 'Kayıt kullanılmaya başlanmış; geri alınamaz. Gerekirse pasife alın.',
+    GATE_STATE_CHANGED: 'Bu satırlar için az önce karar verilmiş. Liste yenilendi.', GATE_WITHDRAWN: 'Bu dosya geri çekilmiş.', GATE_HAS_APPLIED: 'Kayda geçmiş satır var. Önce onları geri alın.', GATE_RECORD_CHANGED: 'Kayıt sonradan değiştirilmiş; geri alınamaz. Kaydı kendi ekranından yönetin.', GATE_IN_USE: 'Kayıt kullanılmaya başlanmış; geri alınamaz. Gerekirse pasife alın.',
     GATE_BATCH_NOT_FOUND: 'Bu dosya bulunamadı ya da görme yetkiniz yok.', GATE_ROW_NOT_FOUND: 'Satır bulunamadı.', GATE_FILE_TYPE: 'Yalnız .xlsx ve .csv dosyası okunur.', GATE_FILE_TOO_BIG: 'Dosya 20 MB’tan büyük.', GATE_CSV_BROKEN: 'CSV dosyasında kapanmamış tırnak var.' };
 const errText = (e) => { const m = e instanceof Error ? e.message : String(e), n = /^GATE_ROW_NOT_NEW: (\d+)/.exec(m); return n ? `Satır ${n[1]} artık yeni değil. Hiçbir satır kaydedilmedi; liste yenilendi.` : m.startsWith('XLSX_') ? 'Excel dosyası okunamadı. Dosyayı .xlsx olarak yeniden kaydedip deneyin.' : REFUSAL[m] ?? humanError(m, e?.code); };
 const stamp = (t) => { const d = new Date(t ?? NaN); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
@@ -20,7 +27,7 @@ const CSS = `
 .vk .msg{border-radius:12px;padding:10px 14px;margin:10px 0;font-weight:700;background:#14532d;color:#dcfce7}.vk .msg.bad{background:#7f1d1d;color:#fee2e2}`;
 const PAGE = 100;
 export async function renderDataGateScreen(container, api, state = {}, read = readGateFile) {
-    const head = () => [h('style', {}, CSS), h('h1', { 'data-testid': 'vk-heading' }, 'Veri Kapısı'), h('p', { class: 'mut' }, 'Excel ya da CSV listesinden müşteri ve tedarikçi alın. Onaylanmayan satır kayda geçmez, var olan kayıt değişmez.')];
+    const head = () => [h('style', {}, CSS), h('h1', { 'data-testid': 'vk-heading' }, 'Veri Kapısı'), h('p', { class: 'mut' }, 'Excel ya da CSV listesinden müşteri, tedarikçi, ürün ve personel alın. Onaylanmayan satır kayda geçmez, var olan kayıt değişmez.')];
     if (!state.notice && !state.error) mount(container, h('div', { class: 'vk' }, ...head(), h('p', { class: 'mut' }, 'Yükleniyor…')));
     let c;
     try { c = await api.center(state.batch ?? null); }
@@ -43,10 +50,11 @@ function home(c, x) {
         c.batches.length ? h('ul', {}, ...c.batches.map((b) => h('li', { 'data-testid': 'vk-batch' }, h('b', {}, b.fileName), h('div', { class: 'mut' }, `${KIND[b.kind]} · ${b.sheetName} · ${b.rowCount} satır · ${[b.by, stamp(b.stagedAt)].filter(Boolean).join(', ')}`),
             h('div', { class: 'mut' }, b.withdrawn ? 'Geri çekildi' : [`${b.open} karar bekliyor`, b.applied ? `${b.applied} kayda geçti` : null, b.rejected ? `${b.rejected} reddedildi` : null, b.undone ? `${b.undone} geri alındı` : null].filter(Boolean).join(' · ')),
             h('button', { type: 'button', class: 'sec', 'data-testid': 'vk-open', onClick: () => void x.go({ batch: b.id }) }, 'Aç')))) : h('p', { class: 'mut', 'data-testid': 'vk-empty' }, 'Henüz dosya yüklenmedi.'),
-        c.older.length ? h('div', { 'data-testid': 'vk-older' }, h('h2', {}, 'Önceki içe aktarmalar'), h('ul', {}, ...c.older.map((o) => h('li', {}, h('b', {}, o.label), h('div', { class: 'mut' }, `${o.source === 'MASTER' ? 'Ana veri' : 'Personel'} · ${o.rows} satır · ${stamp(o.at)}`))))) : null];
+        c.older.length ? h('div', { 'data-testid': 'vk-older' }, h('h2', {}, 'Önceki içe aktarmalar'), h('ul', {}, ...c.older.map((o) => h('li', {}, h('b', {}, o.label), h('div', { class: 'mut' }, `${OLDER[o.source] ?? o.source} · ${o.rows} satır · ${stamp(o.at)}`))))) : null];
 }
 function uploader(c, x) {
-    const box = h('div', {}), file = h('input', { type: 'file', accept: '.xlsx,.csv', 'data-testid': 'vk-file' }), kind = h('select', { 'data-testid': 'vk-kind' }, ...c.kinds.map((k) => h('option', { value: k }, KIND[k])));
+    const box = h('div', {}), hint = h('p', { class: 'mut', 'data-testid': 'vk-hint' }), file = h('input', { type: 'file', accept: '.xlsx,.csv', 'data-testid': 'vk-file' }), kind = h('select', { 'data-testid': 'vk-kind' }, ...c.kinds.map((k) => h('option', { value: k }, KIND[k])));
+    const tell = () => { hint.textContent = HINT[kind.value] ?? ''; hint.hidden = !hint.textContent; }; tell();
     let src = null, seq = 0;      // seq: geç biten eski okuma, yeni seçilen dosyanın üstüne yazmaz
     const load = async () => { const f = file.files?.[0], n = ++seq; src = null; box.replaceChildren(); x.clear(); if (!f) return; try { const s = await x.read(f); if (n === seq) { src = s; await pick(s.sheetNames[0]); } } catch (e) { if (n === seq) x.fail(e); } };
     const pick = async (name) => { const n = ++seq; let rows; try { rows = await src.sheet(name); } catch (e) { if (n === seq) x.fail(e); return; } if (n === seq) draw(name, rows, guessHeader(kind.value, rows)); };
@@ -64,8 +72,8 @@ function uploader(c, x) {
         send.addEventListener('click', () => { const s = src, out = now(); void x.run(() => x.api.stage({ kind: k, fileName: s.fileName, sha256: s.sha256, sheet: name, mapping: { header_row: header + 1, columns: Object.fromEntries(Object.entries(map).map(([a, i]) => [a, String(top[i]).slice(0, 200)])) }, rows: out }), (r) => ({ batch: r.id, notice: `${r.rows} satır denetlendi. Henüz kayda geçmedi.` })); });
         now(); box.replaceChildren(h('div', { class: 'row' }, h('label', {}, 'Sekme', sheet), h('label', {}, 'Başlık satırı', line)), h('div', { class: 'row' }, ...sel), info, send);
     };
-    file.addEventListener('change', () => void load()); kind.addEventListener('change', () => { if (src) void pick(box.querySelector('[data-testid="vk-sheet"]')?.value ?? src.sheetNames[0]); });
-    return h('section', { class: 'c', 'data-testid': 'vk-upload' }, h('b', {}, 'Yeni dosya'), h('div', { class: 'row' }, h('label', {}, 'Liste türü', kind), h('label', {}, 'Dosya (.xlsx ya da .csv)', file)), box);
+    file.addEventListener('change', () => void load()); kind.addEventListener('change', () => { tell(); if (src) void pick(box.querySelector('[data-testid="vk-sheet"]')?.value ?? src.sheetNames[0]); });
+    return h('section', { class: 'c', 'data-testid': 'vk-upload' }, h('b', {}, 'Yeni dosya'), h('div', { class: 'row' }, h('label', {}, 'Liste türü', kind), h('label', {}, 'Dosya (.xlsx ya da .csv)', file)), hint, box);
 }
 function detail(b, x) {
     const chosen = new Set(), cls = (r) => r.decision ?? r.status, open = b.rows.filter((r) => !r.decision), list = h('ul', { 'data-testid': 'vk-rows' }), pick = h('p', { class: 'mut', 'data-testid': 'vk-chosen' });
@@ -77,10 +85,10 @@ function detail(b, x) {
     const count = () => { const other = open.filter((r) => chosen.has(r.id) && r.status !== 'NEW').length; pick.textContent = `${chosen.size} satır seçili${other ? ` · ${other} tanesi yeni değil, kayda geçirilemez` : ''}`; reject.disabled = !chosen.size; apply.disabled = !chosen.size || other > 0; };
     const ask = (box, testid, text, fn, done) => { box.querySelector('.row')?.remove(); const why = h('input', { type: 'text', maxlength: 500, 'data-testid': `${testid}-reason`, 'aria-label': 'Neden', placeholder: 'Neden (en az 5 karakter)' }), slot = h('div', { class: 'row' }, why, h('button', { type: 'button', 'data-testid': `${testid}-ok`, onClick: () => void x.run(() => fn(why.value.trim()), () => ({ batch: b.id, notice: done })) }, text), h('button', { type: 'button', class: 'sec', onClick: () => slot.remove() }, 'Vazgeç')); box.append(slot); why.focus(); };
     const line = (r) => {
-        const text = FIELDS[b.kind].map((f) => (f[0] === 'contact_info' ? r.vals.contactInfo ?? r.vals.contact_info : r.vals[f[0]])).filter(Boolean).join(' · ') || 'Boş satır', k = cls(r), tik = !r.decision && !b.withdrawn ? h('input', { type: 'checkbox', 'data-testid': 'vk-tick' }) : null;
+        const text = FIELDS[b.kind].map((f) => valueOf(r.vals, f[0])).filter(Boolean).join(' · ') || 'Boş satır', k = cls(r), tik = !r.decision && !b.withdrawn ? h('input', { type: 'checkbox', 'data-testid': 'vk-tick' }) : null;
         if (tik) { tik.checked = chosen.has(r.id); tik.addEventListener('change', () => { if (tik.checked) chosen.add(r.id); else chosen.delete(r.id); count(); }); }
         const li = h('li', { 'data-testid': 'vk-row', 'data-status': k }, h(tik ? 'label' : 'div', {}, tik, h('span', {}, h('b', {}, text), ' ', h('span', { class: `tag ${k}` }, DECISION[k] ?? STATUS[k] ?? k))),
-            h('div', { class: 'mut' }, [`Satır ${r.rowNo}`, r.decision ? null : ISSUE[r.issue], !r.decision && r.match ? `Kayıt: ${r.match}` : null, r.decision ? [r.by, r.note].filter(Boolean).join(': ') : null, r.undoReason ? `Geri alma nedeni: ${r.undoReason}` : null].filter(Boolean).join(' · ')));
+            h('div', { class: 'mut' }, [`Satır ${r.rowNo}`, r.decision ? null : issueText(b.kind, r.issue), !r.decision && r.match ? `Kayıt: ${r.match}` : null, r.decision ? [r.by, r.note].filter(Boolean).join(': ') : null, r.undoReason ? `Geri alma nedeni: ${r.undoReason}` : null].filter(Boolean).join(' · ')));
         if (r.decision === 'APPLIED') li.append(h('button', { type: 'button', class: 'sec', 'data-testid': 'vk-undo', onClick: () => ask(li, 'vk-undo', 'Kaydı geri al', (why) => x.api.undo(r.id, why), 'Kayıt geri alındı.') }, 'Geri al'));
         return li;
     };

@@ -1,4 +1,4 @@
-// KMI r71 · Veri Kapısı dosya okuma ve sütun eşleme. Dosya tarayıcıda açılır; sunucuya yalnız eşlenen sütunlar gider.
+// KMI r71, r78 · Veri Kapısı dosya okuma ve sütun eşleme. Dosya tarayıcıda açılır; sunucuya yalnız eşlenen sütunlar gider.
 import { openXlsx, sha256Hex } from './xlsxReader.js';
 import { fold } from './screens/AliasesScreen.js';
 export const MAX_ROWS = 2000, MAX_BYTES = 20_000_000;
@@ -6,7 +6,12 @@ export const MAX_ROWS = 2000, MAX_BYTES = 20_000_000;
 export const FIELDS = {
     CUSTOMER: [['code', 'Müşteri kodu', true, ['musterikodu', 'musterino', 'carikod', 'carikodu', 'kod', 'kodu', 'customercode', 'code']], ['name', 'Müşteri adı', true, ['musteriadi', 'musteri', 'cariadi', 'cariunvan', 'unvan', 'unvani', 'firma', 'firmaadi', 'ad', 'adi', 'customer', 'customername', 'name']], ['country', 'Ülke', false, ['ulke', 'ulkekodu', 'country']]],
     SUPPLIER: [['name', 'Tedarikçi adı', true, ['tedarikciadi', 'tedarikci', 'cariadi', 'cariunvan', 'unvan', 'unvani', 'firma', 'firmaadi', 'ad', 'adi', 'supplier', 'suppliername', 'name']], ['contact_info', 'İletişim', false, ['iletisim', 'iletisimbilgisi', 'telefon', 'tel', 'eposta', 'email', 'contact']]],
+    // r78: ürün ve personel. Bu alanların dışındaki sütun (maliyet, ücret, TC kimlik no …) sunucuya gitmez.
+    PRODUCT: [['code', 'Ürün kodu', true, ['urunkodu', 'urunno', 'stokkodu', 'parcakodu', 'parcano', 'kod', 'kodu', 'productcode', 'partno', 'partnumber', 'code']], ['name', 'Ürün adı', true, ['urunadi', 'urun', 'stokadi', 'parcaadi', 'ad', 'adi', 'tanim', 'productname', 'description', 'name']], ['customer', 'Müşteri', false, ['musteri', 'musteriadi', 'musterikodu', 'firma', 'customer']], ['customer_part_no', 'Müşteri parça no', false, ['musteriparcano', 'musteriparcanumarasi', 'musteriurunkodu', 'customerpartno', 'customerpartnumber']], ['material', 'Malzeme', false, ['malzeme', 'hammadde', 'malzemecinsi', 'material']]],
+    PERSONNEL: [['employee_no', 'Sicil no', false, ['sicilno', 'sicil', 'sicilnumarasi', 'personelno', 'employeeno']], ['name', 'Ad soyad', true, ['adsoyad', 'adisoyadi', 'adivesoyadi', 'personel', 'personeladi', 'isim', 'name', 'fullname', 'ad', 'adi']], ['surname', 'Soyad (ayrı sütundaysa)', false, ['soyad', 'soyadi', 'surname', 'lastname']], ['department', 'Bölüm', true, ['bolum', 'bolumu', 'departman', 'birim', 'department']], ['role', 'Görev', true, ['gorev', 'gorevi', 'rol', 'unvan', 'unvani', 'pozisyon', 'role']]],
 };
+/** Sunucudan satır değerleri camelCase gelebilir. */
+export const valueOf = (vals, key) => vals[key] ?? vals[key.replace(/_([a-z])/g, (_, c) => c.toUpperCase())];
 const cell = (v) => (v === null || v === undefined ? '' : String(v));
 /** Ayraç ilk dolu satırdan bulunur; tırnak içindeki ayraç ve satır sonu korunur. Satır numarası dosyadaki kayıt sırasıdır. */
 export function parseCsv(text) {
@@ -46,6 +51,6 @@ export function guessHeader(kind, rows) {
 }
 export function buildRows(kind, rows, header, map) {
     const keys = FIELDS[kind].map((f) => f[0]).filter((k) => Number.isInteger(map[k])), out = [];
-    for (let i = header + 1; i < rows.length; i++) { const raw = {}; for (const k of keys) { const v = cell(rows[i]?.[map[k]]); if (v !== '') raw[k] = v; } if (Object.values(raw).some((v) => v.trim())) out.push({ row_no: i + 1, raw }); }
+    for (let i = header + 1; i < rows.length; i++) { const raw = {}; for (const k of keys) { const v = cell(rows[i]?.[map[k]]); if (v !== '') raw[k] = v; } if (raw.surname !== undefined) { raw.name = [raw.name, raw.surname].filter(Boolean).join(' '); delete raw.surname; } if (Object.values(raw).some((v) => v.trim())) out.push({ row_no: i + 1, raw }); }
     return out;
 }
