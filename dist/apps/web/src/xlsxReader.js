@@ -34,7 +34,7 @@ export async function openXlsx(buf) {
     let shared = null;
     const getShared = async () => { if (shared) return shared; shared = []; const x = await readEntry(z, 'xl/sharedStrings.xml'); if (x) for (const m of x.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) shared.push(textOf(m[1])); return shared; };
     return {
-        sheetNames: sheets.map((s) => s.name),
+        sheetNames: sheets.map((s) => s.name), date1904: /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(wb),
         async readSheet(name, maxRows = LIMITS.maxRows) {
             const sh = sheets.find((s) => s.name === name); if (!sh) throw new Error('SHEET_NOT_FOUND'); const xml = await readEntry(z, sh.path); const ss = await getShared(); const rows = [];
             for (const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
