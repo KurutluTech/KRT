@@ -149,6 +149,7 @@ import { renderWipScreen } from './screens/WipScreen.js';
 import { createWipApi } from './wipApi.js';
 import { pulseApi } from './pulseCases.js';
 import { kqApi } from './kpiQuality.js';
+import { scApi } from './sourceCompare.js';
 import { groupApi } from './groupFaults.js';
 import { renderDeliveryTrackScreen } from './screens/DeliveryTrackScreen.js';
 import { createDeliveryTrackApi } from './deliveryTrackApi.js';
@@ -485,7 +486,7 @@ export const ROUTES = [
             await renderPlanningScreen(rest, createPlanningApi(c, s), { today: istanbulToday(), days: 5 });
         } },
     { path: '/oee', label: 'OEE / KPI', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderOeeScreen(el, createOeeApi(c, s), { from: addDays(istanbulToday(), -6), to: istanbulToday(), group: 'MACHINE' }) },
-    { path: '/raporlar', label: 'Raporlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderReportsScreen(el, createReportsApi(c, s), {}, kqApi(c, s)) },
+    { path: '/raporlar', label: 'Raporlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderReportsScreen(el, createReportsApi(c, s), {}, kqApi(c, s), scApi(c, s)) },
     { path: '/veri-kapisi', label: 'Veri Kapısı', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderDataGateScreen(el, createDataGateApi(c, s)) },
     { path: '/takma-adlar', label: 'Takma Adlar', group: 'Yönetim', inMenu: true, render: (el, c, s) => renderAliasesScreen(el, createAliasesApi(c, s)) },
     { path: '/cihazlar', label: 'Entegrasyon Merkezi', group: 'Diğer', inMenu: true, render: (el, c, s) => renderDevicesScreen(el, createDevicesApi(c, s)) },

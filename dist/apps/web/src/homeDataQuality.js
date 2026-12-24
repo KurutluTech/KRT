@@ -44,11 +44,16 @@ export async function loadLowQualityItems(client, session) {
     const rows = await safe(() => client.rpc('data_quality_tasks', {}, session), []);
     return (Array.isArray(rows) ? rows : []).filter((m) => m?.module && m.below === true).map((m) => ({ sourceType: 'DATA_QUALITY', sourceId: m.title, title: `Veri kalitesi düşük: ${m.title} %${m.score} (hedef %${m.threshold})${m.top ? ` — ${m.top}` : ''}`, status: 'OPEN', route: m.route, role: m.ownerRole, due: null, dataQuality: 'MODULE' }));
 }
+/** KMI-077.V6-02: beyan ile tezgâh verisi arasında eşiği aşan, incelenmemiş fark varsa karar yetkilisine tek kalem. Eşik yoksa sunucu 0 döner. */
+export async function loadSourceDiffItems(client, session) {
+    const r = await safe(() => client.rpc('source_compare_tasks', {}, session), null), n = Number(r?.open);
+    return Number.isInteger(n) && n > 0 ? [{ sourceType: 'DATA_QUALITY', sourceId: 'Beyan ile tezgâh verisi', title: `Beyan ile tezgâh verisi uyuşmuyor: ${n} fark inceleme bekliyor`, status: 'OPEN', route: '/raporlar', role: 'MANAGEMENT', due: null, dataQuality: 'SOURCE' }] : [];
+}
 /** Görev kaynağına (task_floor sonucu) veri kalitesi kalemlerini ekler; asıl sonuç değişmez. */
 export async function withDataQuality(floor, client, session, can) {
     if (!floor)
         return floor;
-    const [rows, low] = await Promise.all([can.customers || can.orders ? loadDataQualityItems(client, session, can) : [], loadLowQualityItems(client, session)]);
-    const dq = [...rows, ...low];
+    const [rows, low, src] = await Promise.all([can.customers || can.orders ? loadDataQualityItems(client, session, can) : [], loadLowQualityItems(client, session), loadSourceDiffItems(client, session)]);
+    const dq = [...rows, ...low, ...src];
     return dq.length ? { ...floor, derived: [...(floor.derived ?? []), ...dq] } : floor;
 }
