@@ -14,6 +14,7 @@ export const ticketLabel = (s) => ({ qrPayload: ticketPayload(s.id), labelCode: 
 /** Üretime etkisi: [özet, satırlar]. Çevrim süresi girilmemişse sayı yazılmaz, eksik olduğu söylenir. */
 export function impactLines(i) {
     const held = Number(i?.held ?? 0), rows = i?.rows ?? [], t = minutesTr(i?.minutes);
+    if (i?.running) return ['Tezgâh çalışıyor, duruş yok', [], 0];
     const head = [t ? `Duruş ${t}` : 'Duruş süresi kayıtlı değil', held ? `${held} iş emri beklemeye alındı` : 'bekletilen iş emri yok'].join(' · ');
     return [head, rows.map((r) => ({ id: r.id, text: `${r.no}${r.product ? ` · ${r.product}` : ''} · kalan ${Number(r.remaining)} adet`,
             lost: r.maxLost !== null && r.maxLost !== undefined ? `en çok ${Number(r.maxLost)} parça` : r.cycleSeconds ? 'süre bilinmediği için hesaplanmadı' : 'çevrim süresi girilmemiş, hesaplanmadı' })), held - rows.length];

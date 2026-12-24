@@ -2,6 +2,7 @@
 // butonlar, tek makine, tek ekranda: aktif iş emri, üretim beyanı, ilk parça, bekleme, arıza.
 // Bütün kurallar sunucuda (0029): başlatma butonunun yanındaki gerekçe sunucunun başlatma
 // kapısı ÖNİZLEMESİdir (gerçek kapıyla aynı kurallar); beyan tekrarları tek kayıt sayılır.
+import { createStopChoice, runningSentence } from '../runningFault.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { errorText as sharedErrorText } from '../errorText.js';
 import { OPERATOR_CSS, operatorButton } from '../operatorControls.js';
@@ -190,6 +191,7 @@ export async function renderTerminalScreen(container, api, state, opts = {}) {
     const declareRequestId = state.pending?.requestId ?? rid('term-decl'); // kept across a failed attempt: retry = the same declaration
     const goodIn = h('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', 'data-testid': 'term-good', placeholder: 'Sağlam', style: 'width:110px', value: state.pending?.good ?? '' });
     const scrapIn = h('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', 'data-testid': 'term-scrap', placeholder: 'Fire', style: 'width:110px', value: state.pending?.scrap ?? '' });
+    const faultChoice = createStopChoice();
     const reasonIn = h('input', { type: 'text', 'data-testid': 'term-reason', placeholder: 'Sebep (zorunlu)', style: 'flex:1;min-width:160px' });
     const catSel = h('select', { 'data-testid': 'term-hold-category' }, h('option', { value: 'SETUP' }, 'Ayar / hazırlık'), h('option', { value: 'TOOL' }, 'Takım bekleme'), h('option', { value: 'MATERIAL_WAIT' }, 'Malzeme bekleme'), h('option', { value: 'OTHER', selected: 'selected' }, 'Diğer'), 
     // Migration 0065: real canonical categories (formerly OTHER + a label in the reason). OEE numbers are unchanged.
@@ -248,6 +250,6 @@ export async function renderTerminalScreen(container, api, state, opts = {}) {
         ? h('div', { class: 'card bad', 'data-testid': 'term-stopped' }, `${m.label}: makine yetkili bakım testiyle açılacak. Üretim başlatılamaz.`)
         : null, ...(snap.routedActive ?? []).map(opActiveCard), snap.active ? activeCard(snap.active) : (snap.routedActive?.length ? null : h('div', { class: 'card', 'data-testid': 'term-no-active' }, 'Bu makinede çalışan iş emri yok.')), snap.active?.staleReason ? h('div', { class: 'card warn', 'data-testid': 'term-stale-reason', 'data-reason': snap.active.staleReason }, `BAYAT OTURUM: ${STALE_REASON_SHORT[snap.active.staleReason] ?? snap.active.staleReason} — otomatik bitirilmez; durumu siz bildirin (FINISH / duruş).`) : null, h('h2', {}, 'Sıradaki işler'), ...(snap.routedQueue ?? []).map(opQueueRow), snap.queue.length || snap.routedQueue?.length ? (snap.queue.length ? h('div', {}, ...snap.queue.map(queueRow)) : null) : h('div', { class: 'card', 'data-testid': 'term-no-queue' }, 'Planlı iş yok.'), h('div', { class: 'card', 'data-testid': 'term-machine-controls' }, snap.active ? null : stopBlock, h('div', { class: 'ctl' }, stopped
         ? null
-        : operatorButton({ action: 'REPORT_FAULT', icon, testid: 'term-fault', run: () => act(() => api.reportFault(machineId, reasonIn.value.trim()), 'Arıza bildirildi — bakım ekibi yetkili testle açacak.') }))));
+        : h('div', { style: 'display:grid;gap:8px;flex:1 1 100%', 'data-testid': 'term-fault-block' }, faultChoice.el, operatorButton({ action: 'REPORT_FAULT', icon, testid: 'term-fault', run: () => { const c = faultChoice.need(); if (!c) return; return c.running ? act(() => api.runningFault(machineId, reasonIn.value.trim(), c.waiting), runningSentence(m.code)) : act(() => api.reportFault(machineId, reasonIn.value.trim()), 'Arıza bildirildi — bakım ekibi yetkili testle açacak.'); } })))));
     mount(container, screen);
 }

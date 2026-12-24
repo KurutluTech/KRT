@@ -1,5 +1,6 @@
 // KMI NEXT — Universal object passport screen (KMI-RECOVERY-004). Card (the one-glance face) + tabs + timeline + as-of + contextual canonical actions.
 // Every value comes from the adapter (canonical tables / RPCs); every action calls the object's existing canonical writer; the server decides.
+import { createStopChoice } from '../runningFault.js';
 import { h, mount } from '../../../../packages/ui/src/h.js';
 import { TIME_PRESETS, UNVERIFIABLE_TR, actionTr, filterEvents, formatStamp, lateReportMinutes, parseIstanbulLocal, resolveRange, stateAsOf } from '../../../../packages/domain/src/temporal.js';
 import { DS_CSS, pill } from '../ds.js';
@@ -302,7 +303,8 @@ export async function renderObjectPassportScreen(container, api, state, ctx) {
         if (state.kind === 'MACHINE') {
             const reason = h('textarea', { placeholder: 'Arıza / durum nedeni', 'data-testid': 'pp-fault-reason' });
             const sev = h('select', { 'data-testid': 'pp-fault-sev', 'aria-label': 'Önem' }, ...['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((s) => h('option', { value: s, selected: s === 'MEDIUM' }, s)));
-            items.push(h('div', {}, h('h2', {}, 'Arıza işlemleri'), h('div', { class: 'pp-form' }, reason, sev, h('button', { type: 'button', class: 'warnb', 'data-testid': 'pp-fault-report', onClick: run(() => api.reportMachineFault(state.id, reason.value, sev.value), 'Arıza bildirimi kaydedildi.') }, 'Arıza bildir'), ctx.access.actions.includes('MAINTENANCE_TEST_RELEASE') ? h('button', { type: 'button', class: 'danger', 'data-testid': 'pp-set-down', onClick: run(() => api.setMachineDown(state.id, reason.value, sev.value), 'Makine DOWN yapıldı; bakım kaydı açıldı.') }, 'Makineyi DOWN yap (yetkili)') : null, h('div', { class: 'mut' }, 'DOWN yalnız yetkili yönetim/bakım personelinde görünür; yetkiyi sunucu denetler.'))));
+            const choice = createStopChoice();
+            items.push(h('div', {}, h('h2', {}, 'Arıza işlemleri'), h('div', { class: 'pp-form' }, reason, sev, choice.el, h('button', { type: 'button', class: 'warnb', 'data-testid': 'pp-fault-report', onClick: () => { const c = choice.need(); if (!c) return; return c.running ? run(() => api.runningFault(state.id, reason.value, sev.value, c.waiting), 'Arıza kaydedildi; tezgâh çalışıyor, duruş yazılmadı.')() : run(() => api.reportMachineFault(state.id, reason.value, sev.value), 'Arıza bildirimi kaydedildi.')(); } }, 'Arıza bildir'), ctx.access.actions.includes('MAINTENANCE_TEST_RELEASE') ? h('button', { type: 'button', class: 'danger', 'data-testid': 'pp-set-down', onClick: run(() => api.setMachineDown(state.id, reason.value, sev.value), 'Makine DOWN yapıldı; bakım kaydı açıldı.') }, 'Makineyi DOWN yap (yetkili)') : null, h('div', { class: 'mut' }, 'DOWN yalnız yetkili yönetim/bakım personelinde görünür; yetkiyi sunucu denetler.'))));
         }
         if (state.kind === 'MACHINE' && ctx.access.actions.includes('TOOL_MASTER_CREATE') && api.setSpindleSpec) {
             // r29: mil konisi / devir sınırı — takım uyumluluk kontrolünün (holder konisi ↔ tezgâh) veri kaynağı. Değer yetkili kişi tarafından girilir; sistem tahmin etmez.

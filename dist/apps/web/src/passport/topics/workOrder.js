@@ -212,7 +212,7 @@ export function workOrderTopics(ctx, w) {
                 table('Düzeltmeler', ['Zaman', 'İyi Δ', 'Fire Δ', 'Gerekçe'], w.corrections.map((c) => [dt(c.at), nf(c.goodDelta), nf(c.scrapDelta), c.reason]), 'Düzeltme yok')];
         }),
         R('durus', 'Duruşlar ve kayıp nedenleri', 'stop', 'Üretim', 'Durum ve makine olayları', async () => {
-            const ev = w.machine ? await opt(ctx.sel('machine_state_events', 'from_status,to_status,at,category', { machine_id: `eq.${w.machine.id}`, at: `gte.${wo.createdAt}` }, 'at.desc', 60)) : [];
+            const ev = w.machine ? await opt(ctx.sel('rw_machine_state_events', 'from_status,to_status,at,category', { machine_id: `eq.${w.machine.id}`, at: `gte.${wo.createdAt}` }, 'at.desc', 60)) : [];
             return [table('İş emri durum geçişleri', ['Zaman', 'Önce', 'Sonra', 'Makine', 'Operatör'], w.timeline.map((t) => [dt(t.at), orNA(t.from), WO_TR[t.to] ?? t.to, orNA(t.machineCode), orNA(t.operatorName)]), 'Durum geçişi yok'),
                 table('Makine durum olayları (iş emri açılışından beri)', ['Zaman', 'Önce', 'Sonra', 'Kategori'], (ev ?? []).map((e) => [dt(e.at), orNA(e.fromStatus), e.toStatus, orNA(e.category)]), w.machine ? 'Makine durum olayı yok' : 'Makine atanmamış'), note('Kayıp nedenleri', 'Kayıp dakikaları makine pasaportundaki "Duruşlar" sayfasında oee_rollup ile hesaplanır; burada ayrı hesap yapılmaz.')];
         }),

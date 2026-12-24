@@ -5,12 +5,14 @@ import { pill } from './ds.js';
 import { fromBase64 } from './kx.js';
 import { formatStamp } from '../../../packages/domain/src/temporal.js';
 import { stationHref } from '../../../packages/domain/src/stationLink.js';
+import { createStopChoice, runningSentence } from './runningFault.js';
 import { SEV_TR, TICKET_TR } from './maintenanceText.js';
 import { passportHref } from './passport/registry.js';
 export const groupApi = (client, session) => ({
     overview: (decided) => client.rpc('group_fault_overview', { p_decided: !!decided }, session),
     photo: (id) => client.rpc('group_fault_photo', { p_photo: id }, session),
     decide: (id, decision, x = {}) => client.rpc('group_fault_decide', { p_draft: id, p_decision: decision, p_machine: x.machine || null, p_ticket: x.ticket || null, p_severity: x.severity || 'MEDIUM', p_text: x.text || null }, session),
+    decideRunning: (id, x) => client.rpc('group_fault_running', { p_draft: id, p_machine: x.machine, p_severity: x.severity, p_text: x.text, p_waiting: x.waiting }, session),
     readerSet: (hash) => client.rpc('group_fault_reader_set', { p_token_sha256: hash || null }, session),
 });
 export const STALE_MINUTES = 30;
@@ -71,8 +73,12 @@ export function createGroupFaultPanel({ api, onOpened }) {
                 if (!['UP', 'HOLD'].includes(m.status)) return [h('div', { class: 'gf-w', 'data-testid': 'gf-stopped' }, `${m.code} zaten duruyor; ikinci kayıt açılmaz. “Var olan kayda ekle”yi kullanın.`)];
                 const sev = h('select', { 'data-testid': 'gf-sev', 'aria-label': 'Önem' }, ...Object.entries(SEV_TR).map(([k, [t]]) => h('option', k === 'MEDIUM' ? { value: k, selected: 'selected' } : { value: k }, `Önem: ${t}`)));
                 const why = h('textarea', { 'data-testid': 'gf-why', maxlength: '300', 'aria-label': 'Arıza açıklaması' }); why.value = draftReason(d);
-                return [h('div', { class: 'gf-w' }, `Onaylarsanız ${m.code} ARIZA durumuna geçer, üzerindeki iş emri beklemeye alınır. Tezgâh şu an çalışıyorsa “Reset’le geçti”yi seçin.`), sev, why, btn('gf-ticket-ok', 'danger', `${m.code} için arıza kaydı aç`, () => {
+                const choice = createStopChoice();
+                return [choice.el, sev, why, btn('gf-ticket-ok', 'danger', `${m.code} için arıza kaydı aç`, () => {
                         if (why.value.trim().length < 5) return say('error', 'Arızayı en az 5 karakterle yazın.');
+                        const c = choice.need();
+                        if (!c) return;
+                        if (c.running) return void act(() => api.decideRunning(d.id, { machine: m.id, severity: sev.value, text: why.value.trim(), waiting: c.waiting }), (r) => opened(r, runningSentence(m.code)));
                         void act(() => api.decide(d.id, 'TICKET', { machine: m.id, severity: sev.value, text: why.value.trim() }), (r) => opened(r, `${m.code} için arıza kaydı açıldı; tezgâh ARIZA durumunda.`));
                     })];
             },

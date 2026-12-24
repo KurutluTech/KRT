@@ -7,7 +7,7 @@ import { formatStamp } from '../../../../packages/domain/src/temporal.js';
 import { dateTr } from '../../../../packages/domain/src/maintenancePlan.js';
 import { PART_COLS, parsePartsPaste } from '../../../../packages/domain/src/partsPaste.js';
 import { machinePayload, scanUrl, stationHref } from '../../../../packages/domain/src/stationLink.js';
-import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
+import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR, WAITING_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createMemoryPanel, createNotePanel } from '../faultMemory.js';
 import { createCoolantStatus, createPhotoPicker, createPlanHistory, instructionBox } from '../routineCare.js';
@@ -15,6 +15,7 @@ import { createTicketParts, stockPill } from '../spareStore.js';
 import { createTicketSheet } from '../ticketSheet.js';
 import { createFaultForm, FORM_KINDS } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
+import { createStopChoice, runningSentence, waitingSelect } from '../runningFault.js';
 import { createMachineTimeline } from '../machineTimeline.js';
 import { renderNfcPanel } from '../camera/nfcPanel.js';
 import { passportHref } from '../passport/registry.js';
@@ -83,15 +84,16 @@ export async function renderMachineStationScreen(container, api, opts) {
 
     function faultForm() {
         const text = h('textarea', { rows: '3', 'data-testid': 'st-fault-text', placeholder: 'Ne oldu? Alarm numarası varsa yazın.' });
-        const picked = new Set();
+        const picked = new Set(), choice = createStopChoice();
         let sev = 'MEDIUM';
         const sevHost = h('div', { class: 'chips', role: 'group', 'aria-label': 'Önem' });
         const drawSev = () => sevHost.replaceChildren(...Object.entries(SEV_TR).map(([k, [t]]) => btn('st-fault-sev', '', t, () => { sev = k; drawSev(); }, { 'data-code': k, 'aria-pressed': String(sev === k) })));
         drawSev();
         const chips = FAULT_CHIPS.map((c) => { const b = btn('st-fault-chip', '', c, () => { picked.has(c) ? picked.delete(c) : picked.add(c); b.setAttribute('aria-pressed', String(picked.has(c))); }, { 'aria-pressed': 'false' }); return b; });
         return h('div', { class: 'panel frm', 'data-testid': 'station-form' }, h('h2', {}, 'Arıza bildir'), h('div', { class: 'chips' }, ...chips), text, h('span', { class: 'mut' }, 'Önem (kritik seçilirse testi başka bir kişi onaylar)'), sevHost,
-            h('div', { class: 'mut' }, 'Gönderince tezgâh ARIZA durumuna geçer ve üzerindeki iş beklemeye alınır. Fotoğrafı kayıt açıldıktan sonra eklersiniz.'),
-            btn('st-fault-send', 'danger', 'Arızayı gönder', run(() => api.reportFault(d.machine.id, [[...picked].join(', '), text.value.trim()].filter(Boolean).join(' — '), sev), 'Arıza kaydı açıldı. Fotoğrafı aşağıdaki kayda ekleyin.')));
+            choice.el, h('div', { class: 'mut' }, 'Fotoğrafı kayıt açıldıktan sonra eklersiniz.'),
+            btn('st-fault-send', 'danger', 'Arızayı gönder', () => { const c = choice.need(); if (!c) return; const why = [[...picked].join(', '), text.value.trim()].filter(Boolean).join(' — ');
+                return c.running ? run(() => api.runningFault(d.machine.id, why, sev, c.waiting), `${runningSentence(d.machine.code)} Fotoğrafı aşağıdaki kayda ekleyin.`)() : run(() => api.reportFault(d.machine.id, why, sev), 'Arıza kaydı açıldı. Fotoğrafı aşağıdaki kayda ekleyin.')(); }));
     }
     function coolantForm() {
         const n = (testid, ph) => h('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', 'data-testid': testid, placeholder: ph });
@@ -133,7 +135,12 @@ export async function renderMachineStationScreen(container, api, opts) {
         const note = createNotePanel({ api, ticketId: t.id, machineId: d.machine.id, reason: t.reason, drafts });
         const step = (fn) => async () => { await note.flush(); return fn(); }; // yazılan not durum değişmeden önce kaydedilir
         if (canPart()) {
-            if (t.status === 'OPEN')
+            if (t.running) {
+                const wait = waitingSelect(t.waiting, 'st-waiting'), why = h('input', { type: 'text', 'data-testid': 'st-running-why', placeholder: 'Ne yapılacak? (zorunlu)', 'aria-label': 'Durdurma nedeni' });
+                wait.addEventListener('change', () => void run(step(() => api.runningSet(t.id, wait.value || null)), 'Bekleme nedeni kaydedildi.')());
+                acts.push(wait, why, btn('st-running-stop', 'primary', 'Tezgâhı durdur ve onarıma başla', run(step(() => api.runningStop(t.id, why.value.trim())), 'Tezgâh bakıma alındı, onarım başladı. Bitince yetkili test gerekir.')));
+            }
+            else if (t.status === 'OPEN')
                 acts.push(btn('st-start', 'primary', 'Bakıma başla', run(step(() => api.transitionTicket(t.id, 'IN_PROGRESS')), 'Onarım başladı.')));
             if (t.status === 'IN_PROGRESS')
                 acts.push(btn('st-finish', 'primary', 'Onarım bitti → teste gönder', run(step(async () => { const has = note.hasWork(); await api.transitionTicket(t.id, 'TEST_PENDING'); return has; }), (has) => has ? 'Kayıt teste geçti.' : 'Kayıt teste geçti. Yapılan iş yazılmadı; aşağıdaki çözüm notuna ekleyin.')));
@@ -147,7 +154,7 @@ export async function renderMachineStationScreen(container, api, opts) {
                     btn('st-fail', 'danger', 'Test KALDI', run(step(() => api.recordTestResult(t.id, 'FAIL', tn.value.trim())), 'Test kaldı; kayıt onarıma döndü.')));
             }
         }
-        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), partsFold(t), sheetFold(t), formFold(t), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
+        return h('div', { class: 'row', 'data-testid': 'st-ticket', 'data-ticket-id': t.id, 'data-status': t.status }, h('div', { class: 'ln' }, h('b', {}, KIND_TR[t.kind] ?? t.kind), pill(sv[0], sv[1]), pill(st[0], st[1]), t.running ? pill('Tezgâh çalışıyor', 'ok') : null, t.running && t.waiting ? pill(WAITING_TR[t.waiting] ?? t.waiting, 'info') : null, h('span', { class: 'mut' }, formatStamp(t.createdAt))), h('div', {}, t.reason), h('details', { 'data-testid': 'st-note', open: 'open' }, h('summary', { style: 'cursor:pointer;min-height:32px;color:#67e8f9;font-weight:700' }, 'Çözüm notu ve eski çözümler'), note.el), partsFold(t), sheetFold(t), formFold(t), h('div', { class: 'ln' }, ...acts), createPhotoPanel({ api, ticketId: t.id, status: t.status }));
     }
     function planRow(p) {
         const [tx, tone] = p.state === 'OVERDUE' ? ['Gecikti', 'bad'] : p.state === 'DUE_SOON' ? ['Yaklaştı', 'warn'] : ['Günü gelmedi', ''];

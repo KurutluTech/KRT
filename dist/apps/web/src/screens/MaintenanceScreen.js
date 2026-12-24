@@ -8,7 +8,7 @@ import { DS_CSS } from '../ds.js';
 import { formatStamp } from '../../../../packages/domain/src/temporal.js';
 import { passportHref } from '../passport/registry.js';
 import { machineStateOf, HEADLINE_TR } from '../../../../packages/domain/src/machineState.js';
-import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR } from '../maintenanceText.js';
+import { KIND_TR, MACHINE_TR, SEV_TR, TICKET_TR, WAITING_TR } from '../maintenanceText.js';
 import { createPhotoPanel } from '../maintenancePhotos.js';
 import { createNotePanel } from '../faultMemory.js';
 import { stationHref } from '../../../../packages/domain/src/stationLink.js';
@@ -21,6 +21,7 @@ import { createFaultForm, FORM_KINDS } from '../faultForm.js';
 import { createJobList } from '../machineJobs.js';
 import { createOutsideWork, outsideSummary } from '../outsideWork.js';
 import { createGroupFaultPanel } from '../groupFaults.js';
+import { blockersOf, createReturnHelp, createStopChoice, createStopFix, isReturnBlocked, isRunning, runningSentence, stopFixDone, waitingSelect } from '../runningFault.js';
 import { createMaintenanceTabs, MACHINE_TABLE_CSS, machineOrder, elapsedText } from '../maintenanceCockpit.js';
 function errorText(err) {
     return sharedErrorText(err);
@@ -57,9 +58,23 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         }
         return input;
     }
+    const stopChoices = new Map();
+    function stopChoiceFor(machineId) {
+        if (!stopChoices.has(machineId))
+            stopChoices.set(machineId, createStopChoice());
+        return stopChoices.get(machineId);
+    }
     async function handleSetDown(machineId) {
         const reason = reasonInputFor(machineId).value.trim();
+        const choice = stopChoiceFor(machineId).need();
+        if (!choice)
+            return;
         try {
+            if (choice.running) {
+                await deps.api.runningFault(machineId, reason, severityFor(machineId).value || 'MEDIUM', choice.waiting);
+                await renderMaintenanceScreen(container, deps, { kind: 'info', text: runningSentence(machineName(machineId)) });
+                return;
+            }
             await deps.api.setDown(machineId, reason, severityFor(machineId).value || 'MEDIUM');
             await renderMaintenanceScreen(container, deps, { kind: 'info', text: 'Makine DURUŞ olarak işaretlendi.' });
         }
@@ -140,8 +155,28 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             fail(err);
         }
     }
+    async function handleRunning(fn, text) {
+        try {
+            await fn();
+            await renderMaintenanceScreen(container, deps, { kind: 'info', text });
+        }
+        catch (err) {
+            fail(err);
+        }
+    }
+    /** Tezgâh çalışırken bekleyen iş: onarım ancak tezgâh durdurulunca başlar. */
+    function runningActions(t, btn) {
+        const code = machineName(t.machineId), wait = waitingSelect(t.waiting, 'ticket-waiting');
+        wait.addEventListener('change', () => void handleRunning(() => deps.api.runningSet(t.id, wait.value || null), `${code}: ${WAITING_TR[wait.value] ?? 'bekleme nedeni kaldırıldı'}.`));
+        const why = h('input', { type: 'text', 'data-testid': 'running-stop-reason', placeholder: 'Ne yapılacak? (zorunlu)', 'aria-label': 'Durdurma nedeni' });
+        const closeWhy = h('input', { type: 'text', 'data-testid': 'running-close-reason', placeholder: 'Neden kapatılıyor? (zorunlu)', 'aria-label': 'Kapatma nedeni' });
+        return [wait, why, btn('running-stop-btn', 'Tezgâhı durdur ve onarıma başla', () => handleRunning(() => deps.api.runningStop(t.id, why.value.trim()), `${code} bakıma alındı, onarım başladı. Bitince yetkili test gerekir.`)),
+            h('details', { class: 'more', 'data-testid': 'running-more' }, h('summary', {}, 'Durdurmadan kapat (yalnız yönetim)'), h('div', { class: 'acts-more' }, closeWhy, h('button', { type: 'button', class: 'ghost', 'data-testid': 'running-close-btn', onClick: () => handleRunning(() => deps.api.runningClose(t.id, closeWhy.value.trim()), `${code}: açık iş kapatıldı. Test yapılmış sayılmadı.`) }, 'Kaydı kapat')))];
+    }
     function ticketActions(t) {
         const btn = (testid, label, onClick) => h('button', { type: 'button', class: testid === 'test-fail-btn' ? 'danger' : testid === 'test-pass-btn' || testid === 'ticket-close-btn' ? 'okb' : 'primary', 'data-testid': testid, onClick }, label);
+        if (isRunning(t))
+            return runningActions(t, btn);
         if (t.status === 'OPEN')
             return [btn('ticket-start-btn', 'Bakıma Başla', () => handleTicket(t.id, 'IN_PROGRESS'))];
         if (t.status === 'IN_PROGRESS')
@@ -202,6 +237,11 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         }
         catch (err) {
             fail(err);
+            if (isReturnBlocked(err)) { // hangi kaydın eksik olduğu, satırdaki listede tek tek yazar
+                const n = blockersOf(tickets, machineId).length;
+                bannerEl.textContent = n ? `${machineName(machineId)} servise dönemez: ${n} kayıtta onarım ve yetkili test tamamlanmamış. Eksikler tezgâhın satırında yazıyor.` : errorText(err);
+                container.querySelector('[data-testid="return-help"]')?.scrollIntoView?.({ block: 'center' });
+            }
         }
     }
     const UNKNOWN_ELIGIBILITY = { eligible: false, label: 'BAKIM', returnPath: 'AUTHORIZED_TEST_REQUIRED', reason: 'ELIGIBILITY_UNKNOWN' };
@@ -227,14 +267,17 @@ export async function renderMaintenanceScreen(container, deps, banner) {
         if ((m.status === 'UP' || m.status === 'HOLD') && main !== 'down')
             items.push(mkBtn('danger', 'set-down-btn', m.id, 'Arıza / duruş bildir', () => handleSetDown(m.id)));
         if (m.status !== 'MAINTENANCE' && main !== 'maint')
-            items.push(mkBtn('ghost', 'enter-maintenance-btn', m.id, "Bakıma al", () => handleEnterCondition(m.id, 'MAINTENANCE')));
+            items.push(m.status === 'DOWN' ? h('span', { class: 'mut', 'data-testid': 'second-record-hint', style: 'flex:1 1 100%' }, '“Bakıma al” ikinci bir kayıt açar. Arızayı onarmak için açık kayıttan devam edin.') : null, mkBtn('ghost', 'enter-maintenance-btn', m.id, "Bakıma al", () => handleEnterCondition(m.id, 'MAINTENANCE')));
         if (m.status === 'UP') {
             items.push(holdCategoryFor(m.id));
             items.push(mkBtn('warnb', 'enter-hold-btn', m.id, 'Beklemeye al', () => handleEnterCondition(m.id, 'HOLD')));
         }
-        return items.length ? h('details', { class: 'more', 'data-testid': 'machine-more' }, h('summary', {}, 'Diğer işlemler'), h('div', { class: 'acts-more' }, ...items)) : null;
+        return items.length ? h('details', { class: 'more', 'data-testid': 'machine-more' }, h('summary', {}, 'Diğer işlemler'), h('div', { class: 'acts-more' }, ...items.filter(Boolean))) : null;
     };
     const openOf = (id) => tickets.filter((t) => t.machineId === id && t.status !== 'CLOSED').length;
+    const runningOf = (id) => tickets.filter((t) => t.machineId === id && isRunning(t));
+    /** Kayıtlar sekmesini açar ve kaydı görünür yapar. */
+    const goTicket = (id) => { window.location.hash = '#/bakim?b=kayitlar'; showAllTickets(); setTimeout(() => { const r = ticketsPanel.querySelector(`[data-ticket-id="${id}"]`); if (!r) return; r.style.outline = '2px solid #67e8f9'; r.scrollIntoView?.({ block: 'center' }); }, 60); };
     const ACTION_TR = { RESUME_FROM_HOLD: 'Üretime döndür', AUTHORIZED_TEST_REQUIRED: 'Servise döndür' };
     let openRow = null;
     const jobBadges = new Map();
@@ -256,7 +299,7 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             h('div', { class: 'mt-s' }, h('span', { class: `pill ${st[1]}${m.status === 'UP' ? ' mt-up' : ''}`, title: 'Kayıtlı (idari) durum', 'data-testid': 'machine-status', 'data-code': m.status }, st[0]),
                 h('span', { class: `pill ${el.eligible ? 'ok' : 'warn'}`, hidden: same, 'data-testid': 'machine-eligibility', 'data-eligible': String(el.eligible), 'data-return-path': el.returnPath }, el.label)),
             h('div', { class: 'mut mt-x' }, cnc ? h('span', { 'data-testid': 'machine-cnc', 'data-cnc-headline': cnc, title: 'CNC kontrolü (fiziksel). Bakım kaydından ayrıdır; bakım kapılarını değiştirmez.' }, 'CNC: ', h('b', {}, HEADLINE_TR[cnc])) : null),
-            h('div', { class: 'mut mt-o' }, h('span', { 'data-testid': 'machine-open-tickets', 'data-count': String(open), class: open ? 'mt-hot' : '' }, open ? `${open} açık kayıt` : 'Açık kayıt yok')),
+            h('div', { class: 'mut mt-o' }, h('span', { 'data-testid': 'machine-open-tickets', 'data-count': String(open), class: open ? 'mt-hot' : '' }, open ? `${open} açık kayıt${runningOf(m.id).length ? ` · ${WAITING_TR[runningOf(m.id)[0].waiting] ?? 'çalışırken bekleyen iş'}` : ''}` : 'Açık kayıt yok')),
             h('div', { class: 'mut mt-x' }, m.downSince ? h('span', { 'data-testid': 'machine-down-since', class: 'mt-hot', title: `Duruş başlangıcı: ${formatStamp(m.downSince)}` }, `${elapsedText(m.downSince)} duruyor`)
                 : h('span', {}, 'Toplam duruş ', h('span', { 'data-testid': 'machine-down-minutes' }, String(m.totalDownMinutes)), ' dk')),
             h('div', { class: 'mt-x mt-k' }, link('machine-station', stationHref(m.code), 'Tezgâh sayfası'), link('machine-passport', passportHref('MACHINE', m.id), 'Pasaport')),
@@ -266,7 +309,9 @@ export async function renderMaintenanceScreen(container, deps, banner) {
             if (openRow) { openRow.classList.remove('open'); openRow.querySelector('[data-testid="machine-act"]').setAttribute('aria-expanded', 'false'); openRow.querySelector('[data-testid="machine-form"]').replaceChildren(); }
             openRow = on ? row : null;
             if (!on) return;
-            form.append(...[reasonInputFor(m.id), m.status === 'UP' || m.status === 'HOLD' ? severityFor(m.id) : null, mainAction(m, el), moreActions(m, el)].filter(Boolean));
+            const stopped = m.status === 'DOWN' || m.status === 'MAINTENANCE';
+            form.append(...[stopped ? createReturnHelp({ tickets: blockersOf(tickets, m.id), onOpen: goTicket }) : stopChoiceFor(m.id).el, reasonInputFor(m.id), stopped ? null : severityFor(m.id), mainAction(m, el), moreActions(m, el),
+                stopped && deps.api.stopFixInfo ? createStopFix({ api: deps.api, machineId: m.id, onDone: (r) => void renderMaintenanceScreen(container, deps, { kind: 'info', text: stopFixDone(m.code, r) }) }) : null].filter(Boolean));
             row.classList.add('open'); act.setAttribute('aria-expanded', 'true'); reasonInputFor(m.id).focus();
         });
         return row;
@@ -290,7 +335,10 @@ export async function renderMaintenanceScreen(container, deps, banner) {
                             h("span", { class: "pill", "data-testid": "ticket-kind", "data-code": t.kind }, KIND_TR[t.kind] ?? t.kind),
                             h("span", { class: `pill ${sv[1]}`, "data-testid": "ticket-severity", "data-code": t.severity }, sv[0]),
                             h("span", { class: `pill ${ts[1]}`, "data-testid": "ticket-status", "data-code": t.status }, ts[0]),
-                            h("span", { class: "mut grow", "data-testid": "ticket-reason" }, t.reason),
+                            isRunning(t) ? h("span", { class: "pill ok", "data-testid": "ticket-running" }, "Tezg\u00E2h \u00E7al\u0131\u015F\u0131yor") : null,
+                            isRunning(t) && t.waiting ? h("span", { class: "pill info", "data-testid": "ticket-waiting-pill" }, WAITING_TR[t.waiting] ?? t.waiting) : null,
+                            t.voidedAt ? h("span", { class: "pill warn", "data-testid": "ticket-voided" }, "Yanl\u0131\u015F kay\u0131t") : null,
+                            h("span", { class: "mut grow", "data-testid": "ticket-reason" }, t.reason, t.voidReason ? ` \u00B7 Neden: ${t.voidReason}` : ""),
                             h("span", { class: "mut", "data-testid": "ticket-created", style: "font-size:12px" }, formatStamp(t.createdAt)),
                             h("a", { href: passportHref('MAINTENANCE_TICKET', t.id), "data-testid": "ticket-passport", style: "color:#67e8f9;font-weight:700;text-decoration:none;font-size:12px" }, "Pasaport \u2192"),
                             h("div", { class: "acts", style: "display:flex;gap:8px;flex-wrap:wrap" }, ticketActions(t)), deps.sheets ? sheetFold(t) : null, deps.sheets?.faultForm ? formFold(t) : null, deps.notes ? noteFold(t) : null, deps.spares ? partsFold(t) : null, deps.photos ? photoFold(t) : null));

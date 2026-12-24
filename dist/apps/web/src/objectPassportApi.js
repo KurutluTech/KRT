@@ -522,7 +522,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
     async function stateHistory(kind, id) {
         if (kind === 'MACHINE') {
             const m = await one('machines', 'created_at', id);
-            const ev = await sel('machine_state_events', 'from_status,to_status,at', { machine_id: `eq.${id}` }, 'at.asc', 2000);
+            const ev = await sel('rw_machine_state_events', 'from_status,to_status,at', { machine_id: `eq.${id}` }, 'at.asc', 2000);
             return { createdAt: m.createdAt, label: 'Makine sağlık durumu', events: ev.map((e) => ({ at: e.at, from: e.fromStatus, to: e.toStatus })) };
         }
         if (kind === 'WORK_ORDER') {
@@ -549,6 +549,7 @@ export function createObjectPassportApi(client, session, access, myUserId = sess
         ...spareApi(client, session),
         ...ticketApi(client, session),
         ...timelineApi(client, session),
+        async runningFault(machineId, reason, severity, waiting) { await client.rpc('report_machine_running_fault', { p_machine: machineId, p_reason: reason, p_severity: severity, p_waiting: waiting }, session); },
         async reportMachineFault(machineId, reason, severity) { await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: severity }, session); },
         // r29: tezgâh mil konisi / azami devir (Makine Pasaportu). Okuma: kayıt yoksa null (UYDURMA YOK); yazma yalnız TOOL_MASTER_CREATE yetkisiyle, sunucuda kapılı.
         async spindleSpec(machineId) { try { return (await sel('machine_spindle_specs', 'machine_id,taper,max_rpm,set_at', { machine_id: `eq.${machineId}` }, undefined, 1))[0] ?? null; } catch { return undefined; } },

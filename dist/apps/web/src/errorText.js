@@ -86,6 +86,30 @@ const BUSINESS_TR = [
     [/^OUTSIDE_CHANGED/, 'Bu kayıt siz bakarken değişmiş; liste yenilendi. Son hâline bakıp yeniden deneyin.'],
     [/^OUTSIDE_NOT_FOUND/, 'Bu kayıt bulunamadı. Sayfayı yenileyin.'],
     [/^FORBIDDEN: MAINTENANCE_OUTSIDE/, 'Dış servis ve onarım kayıtlarını görme yetkiniz yok.'],
+    // r81: servise dönüş, çalışan tezgâhta arıza, yanlış duruş (ham kod gösterilmez)
+    [/^TICKET_NOT_TESTED:\s*OPEN/, 'Servise dönemez: açık bakım kaydında onarım henüz başlatılmamış. Bakım › Kayıtlar’dan kaydı açıp onarımı ve yetkili testi tamamlayın.', 1],
+    [/^TICKET_NOT_TESTED:\s*IN_PROGRESS/, 'Servise dönemez: onarım sürüyor. Bakım › Kayıtlar’da “Onarım Bitti → Yetkili Test”e basın, sonra testi tamamlayın.', 1],
+    [/^TICKET_NOT_TESTED/, 'Servise dönemez: bir bakım kaydının onarımı ve yetkili testi tamamlanmamış. Bakım › Kayıtlar’dan bakın.', 1],
+    [/^AUTHORIZED_TEST_NOT_PASSED/, 'Servise dönemez: yetkili test henüz geçmedi. Bakım › Kayıtlar’da test notunu yazıp “Test GEÇTİ”ye basın.', 1],
+    [/^NO_MAINTENANCE_TICKET/, 'Servise dönemez: bu duruşun bakım kaydı yok. Önce “Bakıma al” ile kayıt açın.', 1],
+    [/^ALREADY_UP/, 'Tezgâh zaten üretimde görünüyor. Sayfayı yenileyin.', 1],
+    [/^NO_OP_TRANSITION/, 'Tezgâh zaten bu durumda. Sayfayı yenileyin.', 1],
+    [/^MAINTENANCE_TEST_REQUIRED/, 'Bu tezgâh yalnız yetkili test geçince üretime döner. Bakım › Kayıtlar’dan onarımı ve testi tamamlayın.', 1],
+    [/^HOLD_ONLY_FROM_UP/, 'Yalnız üretimdeki tezgâh beklemeye alınabilir.', 1],
+    [/^STOP_FIX_REASON_REQUIRED/, 'Neden yanlış olduğunu en az 10 karakterle yazın.', 1],
+    [/^STOP_FIX_NOT_STOPPED/, 'Tezgâh artık duruşta görünmüyor. Sayfayı yenileyin.', 1],
+    [/^STOP_FIX_CHANGED/, 'Tezgâhın durumu siz bakarken değişmiş. Sayfayı yenileyip son hâline bakın.', 1],
+    [/^STOP_FIX_TICKET_INVALID/, 'Seçilen kayıt artık bu duruşa ait değil. Sayfayı yenileyin.', 1],
+    [/^STOP_FIX_CRITICAL/, 'Kritik arıza kaydı olan duruş düzeltilemez. Onarım ve yetkili test tamamlanmalı.', 1],
+    [/^STOP_FIX_REPAIR_STARTED/, 'Onarım başlamış ya da parça kullanılmış; bu duruş artık düzeltilemez. Onarımı ve yetkili testi tamamlayın.', 1],
+    [/^STOP_FIX_CNC_STOPPED/, 'Tezgâhın kendi verisi bu sürede çalışma göstermiyor. Eminseniz onay kutusunu işaretleyin.', 1],
+    [/^STOP_FIX_NO_EVENT/, 'Bu duruşun başlangıç kaydı bulunamadı; buradan düzeltilemez. Yöneticinize bildirin.', 1],
+    [/^RUNNING_TICKET_STOP_FIRST/, 'Tezgâh çalışıyor görünüyor. Onarıma başlamak için önce “Tezgâhı durdur ve onarıma başla”ya basın.', 1],
+    [/^RUNNING_TICKET_NOT_OPEN/, 'Bu kayıt artık çalışırken bekleyen iş değil. Sayfayı yenileyin.', 1],
+    [/^RUNNING_FAULT_CRITICAL/, 'Kritik arızada tezgâh çalışıyor diye kaydedilemez. Tezgâhı durdurup “Tezgâh durdu”yu seçin.', 1],
+    [/^RUNNING_FAULT_MACHINE_STOPPED/, 'Tezgâh şu an duruşta görünüyor. Yanlışsa önce duruşu düzeltin.', 1],
+    [/^RUNNING_FAULT_DUPLICATE/, 'Bu arıza bu tezgâhta zaten açık iş olarak duruyor; ikinci kayıt açılmadı.', 1],
+    [/^RUNNING_WAITING_INVALID/, 'Bekleme nedeni geçersiz. Sayfayı yenileyin.', 1],
     [/^NOT_MAINTENANCE_STAFF/, 'Bu kişi atanamaz: bakım rolünde ya da bakım kadrosunda, hesabı açık ve aktif olmalı.'],
     [/^FORBIDDEN: MACHINE_JOBS/, 'Bu tezgâhın iş listesini yalnız bakım ve yönetim değiştirebilir.'],
     // KMI-013 (START / FINISH / zaman mühürlü iş akışı)
@@ -591,7 +615,7 @@ export function humanError(raw, code) {
         return 'Oturum yenilenemedi (bağlantı sorunu). Oturumunuz açık kalır — birkaç saniye sonra tekrar deneyin. [REFRESH_UNAVAILABLE]';
     const b = BUSINESS_TR.find(([re]) => re.test(raw.trim()));
     if (b)
-        return `${b[1]} [${raw.trim()}]`;
+        return b[2] ? b[1] : `${b[1]} [${raw.trim()}]`; // üçüncü alan: ham kod yazılmaz
     const m = /^(?:FORBIDDEN|NOT_AUTHORIZED): ([A-Z0-9_]+)$/.exec(raw.trim()) ?? /^FORBIDDEN: .* requires authorization for ([A-Z0-9_]+)$/.exec(raw.trim());
     if (m) {
         const key = m[1];

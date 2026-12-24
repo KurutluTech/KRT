@@ -57,6 +57,9 @@ export function createTerminalApi(client, session) {
         async declareTashih(workOrderId, qty, reasonText, rid) {
             await client.rpc('open_tahsis_ncr', { p_work_order_id: workOrderId, p_qty: qty, p_reason: reasonText, p_detection_source: 'OPERATOR_SELF_DECLARED', p_client_request_id: rid }, session);
         },
+        async runningFault(machineId, reason, waiting) {
+            await client.rpc('report_machine_running_fault', { p_machine: machineId, p_reason: reason, p_severity: 'MEDIUM', p_waiting: waiting }, session);
+        },
         async reportFault(machineId, reason) {
             await client.rpc('report_machine_fault', { p_machine_id: machineId, p_reason: reason, p_severity: 'MEDIUM' }, session);
         },

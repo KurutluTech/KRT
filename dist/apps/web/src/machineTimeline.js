@@ -24,7 +24,9 @@ export function eventTitle(e) {
         case 'PART_VOID': return `Parça kaydı geri alındı: ${part()}`;
         case 'PART_IN': return `Parça depoya girdi: ${part()}`;
         case 'PHOTO': return `Fotoğraf eklendi (${PHASE_TR[x.phase] ?? x.phase})`;
-        case 'STATE': return `Durum: ${(MACHINE_TR[x.from] ?? [x.from])[0]} → ${(MACHINE_TR[x.to] ?? [x.to])[0]}`;
+        case 'STATE': return `Durum: ${(MACHINE_TR[x.from] ?? [x.from])[0]} → ${(MACHINE_TR[x.to] ?? [x.to])[0]}${x.void ? ' · yanlış girildi, sayılmıyor' : ''}`;
+        case 'VOIDED': return 'Yanlış kayıt olarak kapatıldı';
+        case 'STOP_FIXED': return `Yanlış girilen duruş düzeltildi · ${n(x.minutes)} dk çıkarıldı`;
         default: return e.code;
     }
 }

@@ -14,7 +14,7 @@ export function createMaintenanceApi(client, session) {
             return client.rpc('resume_machine_from_hold', { p_machine_id: machineId, p_reason: reason }, session);
         },
         async listTickets() {
-            return client.select('maintenance_tickets', { columns: 'id,machine_id,kind,severity,status,reason,created_at', order: 'created_at.desc' }, session);
+            return client.select('maintenance_tickets', { columns: 'id,machine_id,kind,severity,status,reason,created_at,reported_running,stopped_at,waiting,voided_at,void_reason', order: 'created_at.desc' }, session);
         },
         async setDown(machineId, reason, ticketSeverity = 'MEDIUM') {
             return client.rpc('set_machine_down', { p_machine_id: machineId, p_reason: reason, p_ticket_severity: ticketSeverity }, session);
@@ -25,6 +25,13 @@ export function createMaintenanceApi(client, session) {
         async returnToService(machineId, reason) {
             return client.rpc('return_machine_to_service', { p_machine_id: machineId, p_reason: reason }, session);
         },
+        // r81: tezgâh çalışırken arıza ve yanlış girilen duruş
+        runningFault: (machineId, reason, severity, waiting) => client.rpc('report_machine_running_fault', { p_machine: machineId, p_reason: reason, p_severity: severity, p_waiting: waiting }, session),
+        runningSet: (ticketId, waiting) => client.rpc('maintenance_running_set', { p_ticket: ticketId, p_waiting: waiting }, session),
+        runningStop: (ticketId, reason) => client.rpc('maintenance_running_stop', { p_ticket: ticketId, p_reason: reason }, session),
+        runningClose: (ticketId, reason) => client.rpc('maintenance_running_close', { p_ticket: ticketId, p_reason: reason }, session),
+        stopFixInfo: (machineId) => client.rpc('machine_stop_fix_info', { p_machine: machineId }, session),
+        stopFix: (machineId, x) => client.rpc('machine_stop_fix', { p_machine: machineId, p_keep: x.keep, p_waiting: x.waiting, p_reason: x.reason, p_last_event: x.lastEvent, p_cnc_ack: !!x.cncAck }, session),
         async transitionTicket(ticketId, toStatus) {
             return client.rpc('transition_maintenance_ticket', { p_ticket_id: ticketId, p_to_status: toStatus }, session);
         },
