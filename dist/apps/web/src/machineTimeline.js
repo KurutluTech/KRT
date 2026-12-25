@@ -27,6 +27,8 @@ export function eventTitle(e) {
         case 'STATE': return `Durum: ${(MACHINE_TR[x.from] ?? [x.from])[0]} → ${(MACHINE_TR[x.to] ?? [x.to])[0]}${x.void ? ' · yanlış girildi, sayılmıyor' : ''}`;
         case 'VOIDED': return 'Yanlış kayıt olarak kapatıldı';
         case 'STOP_FIXED': return `Yanlış girilen duruş düzeltildi · ${n(x.minutes)} dk çıkarıldı`;
+        case 'POWER_CYCLE': return `Kapat-aç ile düzeldi${x.alarm ? ` · Alarm ${x.alarm}` : ''} · ${Number(x.minutes) < 1 ? '1 dakikadan kısa' : `${n(x.minutes)} dk`} duruş${x.repeat ? ' · 7 gün içinde tekrar' : ''}`;
+        case 'POWER_CYCLE_FAILED': return `Kapat-aç denendi, düzelmedi${x.alarm ? ` · Alarm ${x.alarm}` : ''}`;
         default: return e.code;
     }
 }

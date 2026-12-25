@@ -8,11 +8,14 @@ import { stationHref } from '../../../packages/domain/src/stationLink.js';
 import { createStopChoice, runningSentence } from './runningFault.js';
 import { SEV_TR, TICKET_TR } from './maintenanceText.js';
 import { passportHref } from './passport/registry.js';
+import { createPowerForm, powerLines, powerResult } from './powerCycle.js';
 export const groupApi = (client, session) => ({
     overview: (decided) => client.rpc('group_fault_overview', { p_decided: !!decided }, session),
     photo: (id) => client.rpc('group_fault_photo', { p_photo: id }, session),
     decide: (id, decision, x = {}) => client.rpc('group_fault_decide', { p_draft: id, p_decision: decision, p_machine: x.machine || null, p_ticket: x.ticket || null, p_severity: x.severity || 'MEDIUM', p_text: x.text || null }, session),
     decideRunning: (id, x) => client.rpc('group_fault_running', { p_draft: id, p_machine: x.machine, p_severity: x.severity, p_text: x.text, p_waiting: x.waiting }, session),
+    powerInfo: (id, machine) => client.rpc('group_fault_power_info', { p_draft: id, p_machine: machine }, session),
+    powerCycle: (id, x) => client.rpc('group_fault_power_cycle', { p_draft: id, p_fixed: x.fixed, p_machine: x.machine, p_running_at: x.runningAt || null, p_alarm: x.alarm || null, p_no_code: !!x.noCode, p_same_as: x.sameAs || null, p_not_same: !!x.notSame, p_severity: x.severity || 'MEDIUM' }, session),
     readerSet: (hash) => client.rpc('group_fault_reader_set', { p_token_sha256: hash || null }, session),
 });
 export const STALE_MINUTES = 30;
@@ -34,13 +37,13 @@ export function groupFacts(o) {
     return o.waiting ? [o.waiting, tone === 'bad' ? 'onay bekliyor · okuma durdu' : 'onay bekliyor', tone === 'bad' ? 'bad' : 'warn'] : tone === 'bad' ? [0, 'okuma durdu', 'bad'] : !o.reader ? [0, 'okuyucu kurulmadı', ''] : [0, 'bekleyen yok', tone];
 }
 export const BASIS_TR = { NEARBY: 'Tezgâh yakın mesajdan; kontrol edin', SCREEN: 'Tezgâh ekran tipinden; kontrol edin' };
-export const DECISION_TR = { TICKET: ['Arıza kaydı açıldı', 'bad'], ATTACHED: ['Var olan kayda eklendi', 'info'], RESET: ['Reset’le geçti', 'ok'], NOT_FAULT: ['Arıza değil', ''] };
+export const DECISION_TR = { TICKET: ['Arıza kaydı açıldı', 'bad'], ATTACHED: ['Var olan kayda eklendi', 'info'], RESET: ['Reset’le geçti', 'ok'], POWER_CYCLE: ['Kapat-aç ile düzeldi', 'ok'], NOT_FAULT: ['Arıza değil', ''] };
 /** Arıza kaydının açıklaması: alarm + mesaj; kullanıcı düzeltebilir. */
 export const draftReason = (d) => [d.alarmCode ? `Alarm ${d.alarmCode}` : null, d.alarmText, d.message].filter(Boolean).join(' · ').replace(/\s+/g, ' ').slice(0, 300);
 const CSS = `.gf-l{display:grid;gap:10px;margin-top:10px}.gf-c{border:1px solid #334155;border-left:4px solid #f59e0b;border-radius:10px;padding:10px 12px;display:grid;gap:8px;min-width:0;background:#0f172a}.gf-c[data-status]:not([data-status=NEW]){border-left-color:#475569}
 .gf-h,.gf-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gf-m{white-space:pre-wrap;overflow-wrap:anywhere;color:#e2e8f0}.gf-p{display:flex;flex-wrap:wrap;gap:8px}.gf-p a{display:block;width:96px;height:96px;border-radius:8px;overflow:hidden;background:#1e293b}.gf-p img{width:100%;height:100%;object-fit:cover;display:block;font-size:11px}
 .gf-f{display:grid;gap:8px;border-top:1px solid #1e293b;padding-top:8px}.gf-f input,.gf-f textarea,.gf-f select{width:100%;box-sizing:border-box}.gf-f textarea{min-height:70px;padding:8px 10px}.gf-c .gf-w{color:#fcd34d;font-weight:700;font-size:13px}.gf-tk{justify-content:flex-start;text-align:left}
-@media(max-width:560px){.gf-a{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.gf-a>*{width:100%;min-width:0}.kd .gf-a button{min-height:44px;padding:4px 8px;font-size:13px;line-height:1.2}.gf-a select{grid-column:1/-1}}`;
+@media(max-width:560px){.gf-a{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.gf-a>*{width:100%;min-width:0}.kd .gf-a button{min-height:44px;padding:4px 8px;font-size:13px;line-height:1.2}.gf-a select,.gf-a [data-testid=gf-not]{grid-column:1/-1}}`;
 export function createGroupFaultPanel({ api, onOpened }) {
     const el = h('div', { class: 'panel', 'data-testid': 'gf' }), head = h('div', {}), msg = h('div', { role: 'status', 'data-testid': 'gf-msg', hidden: true }), list = h('div', { class: 'gf-l' }), setup = h('div', {});
     el.append(h('style', {}, CSS), h('h2', {}, 'Gruptan gelen arızalar'), head, msg, list, setup);
@@ -88,6 +91,8 @@ export function createGroupFaultPanel({ api, onOpened }) {
                 const note = h('input', { type: 'text', maxlength: '300', 'data-testid': 'gf-note', placeholder: 'Ne yapıldı? (isteğe bağlı)', 'aria-label': 'Ne yapıldı' });
                 return [h('div', { class: 'mut' }, `${m.code} durdurulmaz; bildirim arıza hafızasına girer.`), note, btn('gf-reset-ok', 'okb', 'Kaydet', () => void act(() => api.decide(d.id, 'RESET', { machine: m.id, text: note.value.trim() }), () => say('info', ...undo(d, `${m.code}: reset’le geçti olarak arıza hafızasına yazıldı.`))))];
             },
+            POWER: (m) => [createPowerForm({ machine: m, say, errorText, info: () => api.powerInfo(d.id, m.id),
+                    submit: (x, ask) => void act(() => api.powerCycle(d.id, x), (r) => { if (r.needs) { msg.hidden = true; ask(r.candidates); return false; } return r.ticketId ? opened(r, powerResult(r)) : say('info', ...undo(d, powerResult(r))); }) })],
         };
         const show = (k) => {
             open = k; say('');  msg.hidden = true;
@@ -97,7 +102,7 @@ export function createGroupFaultPanel({ api, onOpened }) {
         };
         sel.addEventListener('change', () => { if (open) show(open); });
         const opened = (r, text) => { if (onOpened) { onOpened(text + (r?.photosSkipped ? ` ${r.photosSkipped} fotoğraf eklenemedi (kayıtta aynısı var ya da sınır doldu).` : '')); return false; } say('info', text); return true; };
-        return [h('div', { class: 'gf-a' }, sel, btn('gf-ticket', 'danger', 'Arıza kaydı aç', () => show('TICKET')), btn('gf-attach', 'ghost', 'Var olan kayda ekle', () => show('ATTACHED')), btn('gf-reset', 'okb', 'Reset’le geçti', () => show('RESET')),
+        return [h('div', { class: 'gf-a' }, sel, btn('gf-ticket', 'danger', 'Arıza kaydı aç', () => show('TICKET')), btn('gf-attach', 'ghost', 'Var olan kayda ekle', () => show('ATTACHED')), btn('gf-reset', 'okb', 'Reset’le geçti', () => show('RESET')), btn('gf-power', 'okb', 'Kapat-aç yapıldı', () => show('POWER')),
                 btn('gf-not', 'ghost', 'Arıza değil', () => void act(() => api.decide(d.id, 'NOT_FAULT'), () => say('info', ...undo(d, 'Arıza değil olarak ayrıldı.'))))), form];
     }
     function draftCard(d) {
@@ -107,7 +112,7 @@ export function createGroupFaultPanel({ api, onOpened }) {
             d.alarmText ? h('div', {}, d.alarmText) : null, d.message ? h('div', { class: 'gf-m', 'data-testid': 'gf-text' }, d.message) : null,
             !dt && BASIS_TR[d.machineBasis] ? h('div', { class: 'gf-w' }, BASIS_TR[d.machineBasis]) : null, d.photos.length ? h('div', { class: 'gf-p' }, ...d.photos.map(photoTile)) : null,
             d.photosMissing ? h('div', { class: 'mut', 'data-testid': 'gf-missing' }, `${d.photosMissing} fotoğraf Mac’e inmemiş; WhatsApp’tan bakın.`) : null,
-            ...(dt ? [h('div', { class: 'mut' }, `${d.decidedBy ?? 'Kayıtlı kullanıcı'} · ${formatStamp(d.decidedAt)}${d.decisionNote && d.status === 'RESET' ? ` · ${d.decisionNote}` : ''}`), d.ticketId ? h('a', { href: passportHref('MAINTENANCE_TICKET', d.ticketId), class: 'mt-l' }, 'Arıza kaydı →') : o.canDecide ? h('div', {}, btn('gf-undo-row', 'ghost', 'Geri al', () => void act(() => api.decide(d.id, 'NEW'), () => say('info', 'Karar geri alındı; taslak yeniden bekliyor.')))) : null]
+            ...(dt ? [h('div', { class: 'mut' }, `${d.decidedBy ?? 'Kayıtlı kullanıcı'} · ${formatStamp(d.decidedAt)}${d.decisionNote && d.status === 'RESET' ? ` · ${d.decisionNote}` : ''}`), ...powerLines(d.power).map((x) => h('div', { 'data-testid': 'gf-power-line' }, x)), d.ticketId ? h('a', { href: passportHref('MAINTENANCE_TICKET', d.ticketId), class: 'mt-l' }, d.power?.result === 'FIXED' ? 'Bakım işi →' : 'Arıza kaydı →') : null, o.canDecide && (d.power ? d.power.canUndo : !d.ticketId) ? h('div', {}, btn('gf-undo-row', 'ghost', 'Geri al', () => void act(() => api.decide(d.id, 'NEW'), () => say('info', 'Karar geri alındı; taslak yeniden bekliyor.')))) : null]
                 : o.canDecide ? actions(d) : [h('div', { class: 'mut', 'data-testid': 'gf-readonly' }, 'Karar vermek için bakım yetkisi gerekir.')]));
     }
     function setupFold() {
