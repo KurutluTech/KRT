@@ -13,7 +13,7 @@ export function createManagementApi(client, session) {
         recHistory: () => rpc('management_recommendation_history', {}),
         owners: async () => (await sel('personnel', 'id,name', { active: 'eq.true' }, 500)).sort((a, b) => a.name.localeCompare(b.name, 'tr')),
         async peopleData() {
-            const [people, skills, cat, reqs, machines, academy, awards] = await Promise.all([
+            const [everyone, skills, cat, reqs, machines, academy, awards, marked] = await Promise.all([
                 sel('personnel', 'id,name,department,active,shift_code', undefined, 1000),
                 sel('personnel_skills', 'personnel_id,skill_code,level,valid_until', undefined, 5000),
                 sel('skill_catalog', 'code,name', undefined, 500),
@@ -21,7 +21,9 @@ export function createManagementApi(client, session) {
                 selReal(client, 'machines', { columns: 'id,code', limit: 500 }, session),
                 sel('academy_enrollments', 'status', undefined, 5000),
                 sel('badge_awards', 'tier', undefined, 5000),
+                rpc('test_personnel', {}).catch((e) => { if (e?.status === 404 || e?.code === 'PGRST202') return []; throw e; }), // r82: fonksiyon kurulu değilse eskisi gibi
             ]);
+            const testIds = new Set((marked ?? []).map((x) => x.personnelId)), people = everyone.filter((x) => !testIds.has(x.id)); // r82: test işaretli hesap yetkin kişi sayılmaz
             const code = new Map(machines.map((m) => [m.id, m.code]));
             const badgeTiers = {};
             for (const a of awards)
